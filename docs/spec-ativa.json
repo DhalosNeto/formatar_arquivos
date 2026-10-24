@@ -1,145 +1,142 @@
 {
   "versao": 1,
-  "id": "f3-mutadores-por-papel",
-  "estado": "concluida",
-  "objetivo": "Habilitar entrelinha por papel no motor: o ruleset passa a poder declarar entrelinha_por_papel para os quatro papeis de excecao da §5.2 (citacao, referencia, legenda, nota_rodape), Planejar separa os blocos autorizados em grupos proprios e AplicarPlano aplica a medida de cada grupo. Mutar exige origem autorizada (OrigemEstiloDocx ou OrigemUsuario); deteccao por recuo, por regiao, por regra textual e palpite de LLM nunca autorizam. O recorte NAO entrega a §5.2 aplicada: com a classificacao de hoje o piso alcanca automaticamente apenas Citacao por estilo nomeado; Referencia (regiao, 0,6), Legenda (regra textual, 0,8) e NotaRodape (nunca produzida, pois RefXML endereca filhos diretos de w:body e nota vive em word/footnotes.xml) so chegam ao motor por confirmacao humana via PATCH /v1/documentos/{id}/estrutura. Nenhum perfil semeado muda: abnt-14724/v1.yaml segue imutavel e o v2.yaml com a §5.2 fica para o recorte seguinte, logo a entrega e observavel por teste, nao na saida de producao. O recorte tambem fecha na raiz um brick VIVO no codigo empurrado: hoje PATCH de estrutura aceita marcar o ordinal de um w:tbl como paragrafo, o bloco entra em ReferenciasCorpo e o mutador recusa o alvo, travando permanentemente o par (documento, perfil). Para que essa guarda seja correta, o recorte veda antes as fontes nao estruturais de cdm.Tabela no fallback de LLM, tornando verdadeira a invariante Tabela <=> w:tbl.",
+  "id": "f3-reenfileiramento-com-dono",
+  "estado": "rascunho",
+  "objetivo": "Permitir que o DONO recupere trabalho travado, em duas metades. Metade A: POST /v1/jobs/{id}/reenfileirar devolve 202 e move um job em falhou de volta para pendente, com filtro de dono e compare-and-set no adaptador, E solta a pre-condicao de formatacao para aceitar documento em falhou com CDM nos DOIS espelhos (worker e webservice) - sem isso o worker reivindica o job reenfileirado e recusa de novo, e a metade A nao entrega nada observavel. Metade B: POST /v1/documentos/{id}/analisar cria job NOVO quando a analise anterior ja e terminal, porque a chave de idempotencia passa a carregar uma GERACAO derivada da contagem de jobs analisar terminais do documento; e isso que destrava a linha de cdm_jsonb gravada antes da vedacao de Tabela, porque a reanalise regrava o indice pelas regras vigentes.",
   "fora_escopo": [
-    "Criar backend/rulesets/abnt-14724/v2.yaml ou qualquer perfil novo",
-    "Editar backend/rulesets/abnt-14724/v1.yaml, que e imutavel por ja estar semeado",
-    "Outras propriedades por papel: fonte menor, recuo, espaco antes/depois, filete de 5 cm da nota (§5.2.1) e numeracao de pagina (§5.3)",
-    "Classificar Referencia, Legenda ou NotaRodape por evidencia nova, ou tocar word/footnotes.xml",
-    "Mudar o piso de consulta ao LLM, a heuristica de regiao ou a lista de estilos nomeados",
-    "Migrar CDM ja persistido, dar bump em VersaoFormatoCDM ou reparar linhas gravadas antes deste recorte",
-    "Lease, deadline ou reenfileiramento de job travado (F7), e teto de passes de parsing por job",
-    "Alterar o contrato HTTP, migrations ou a porta de dados"
+    "Migracao do CDM persistido (bump de VersaoFormatoCDM ou invalidacao de cdm_jsonb): este recorte da ao dono o caminho de REANALISE, nao migra linha existente.",
+    "Teto de job em aberto por dono, prazo/deadline por job e rate limit do novo endpoint (F7).",
+    "Lease, reclaim e cancelamento de job em executando (F7): o recorte so recupera job em falhou.",
+    "Retry automatico, backoff e teto de tentativas na fila: o reenfileiramento continua sendo ato explicito do dono.",
+    "backend/rulesets/abnt-14724/v2.yaml e qualquer mudanca de perfil normativo.",
+    "Rota /reanalisar separada: decisao do usuario e manter uma unica porta em POST /v1/documentos/{id}/analisar.",
+    "Qualquer mudanca em StatusJob.PodeTransitarPara: concluido para pendente segue proibido por decisao do usuario.",
+    "Build tag de cmd/rulesetctl no Windows (debito de ambiente registrado em 24/10) e qualquer trabalho de frontend."
   ],
   "fontes": [
     "CLAUDE.md",
     "docs/retomada.md",
-    "docs/plano-backend.md",
     "docs/estado-do-backend.md",
-    ".agents/skills/normas-abnt/SKILL.md",
-    "backend/internal/domain/formatador/plano.go",
-    "backend/internal/domain/cdm/bloco.go",
-    "backend/internal/domain/cdm/heuristica.go",
-    "backend/internal/domain/cdm/fallback.go",
-    "backend/internal/domain/documento/service/estrutura.go",
-    "backend/internal/domain/ruleset/definicao.go",
-    "backend/internal/infra/ooxml/blocos.go",
-    "backend/internal/infra/ooxml/formatar.go",
-    "backend/internal/infra/ooxml/entrelinha.go",
-    "backend/internal/infra/ruleset/carregar.go",
-    "backend/rulesets/_schema.json",
-    "backend/internal/infra/ooxml/pacote.go"
+    "docs/contrato-api.md",
+    "backend/internal/domain/job/entity/job.go",
+    "backend/internal/domain/job/entity/status.go",
+    "backend/internal/domain/job/consulta/servico.go",
+    "backend/internal/domain/job/criacao/servico.go",
+    "backend/internal/domain/job/execucao/servico.go",
+    "backend/internal/domain/documento/entity/status.go",
+    "backend/internal/infra/fila/executor.go",
+    "backend/internal/application/web/webservices/analise.go",
+    "backend/internal/application/web/webservices/formatacao.go",
+    "backend/internal/data/postgres/job.go"
   ],
   "arquivos": [
     {
-      "caminho": "backend/internal/infra/ooxml/blocos.go",
+      "caminho": "backend/internal/domain/job/repository/reenfileiramento.go",
+      "acao": "criar",
+      "responsavel": "codador"
+    },
+    {
+      "caminho": "backend/internal/domain/job/reenfileiramento/servico.go",
+      "acao": "criar",
+      "responsavel": "codador"
+    },
+    {
+      "caminho": "backend/internal/domain/job/reenfileiramento/servico_test.go",
+      "acao": "criar",
+      "responsavel": "testador"
+    },
+    {
+      "caminho": "backend/internal/application/web/webservices/jobs.go",
       "acao": "alterar",
       "responsavel": "codador"
     },
     {
-      "caminho": "backend/internal/infra/ooxml/blocos_test.go",
+      "caminho": "backend/internal/application/web/webservices/jobs_test.go",
       "acao": "alterar",
       "responsavel": "testador"
     },
     {
-      "caminho": "backend/internal/domain/cdm/bloco.go",
+      "caminho": "backend/internal/application/web/webservices/analise.go",
       "acao": "alterar",
       "responsavel": "codador"
     },
     {
-      "caminho": "backend/internal/domain/cdm/fallback_test.go",
+      "caminho": "backend/internal/application/web/webservices/analise_test.go",
       "acao": "alterar",
       "responsavel": "testador"
     },
     {
-      "caminho": "backend/internal/domain/cdm/heuristica_test.go",
-      "acao": "alterar",
-      "responsavel": "testador"
-    },
-    {
-      "caminho": "backend/internal/domain/cdm/serializacao_test.go",
-      "acao": "alterar",
-      "responsavel": "testador"
-    },
-    {
-      "caminho": "backend/internal/domain/ruleset/definicao.go",
+      "caminho": "backend/internal/application/web/webservices/formatacao.go",
       "acao": "alterar",
       "responsavel": "codador"
     },
     {
-      "caminho": "backend/internal/domain/ruleset/definicao_test.go",
+      "caminho": "backend/internal/application/web/webservices/formatacao_test.go",
       "acao": "alterar",
       "responsavel": "testador"
     },
     {
-      "caminho": "backend/rulesets/_schema.json",
+      "caminho": "backend/internal/infra/fila/executor.go",
       "acao": "alterar",
       "responsavel": "codador"
     },
     {
-      "caminho": "backend/internal/infra/ruleset/carregar_test.go",
+      "caminho": "backend/internal/infra/fila/executor_test.go",
       "acao": "alterar",
       "responsavel": "testador"
     },
     {
-      "caminho": "backend/internal/domain/formatador/plano.go",
+      "caminho": "backend/internal/rotas/root/webrotas/jobs/controlador.go",
       "acao": "alterar",
       "responsavel": "codador"
     },
     {
-      "caminho": "backend/internal/domain/formatador/plano_test.go",
-      "acao": "alterar",
-      "responsavel": "testador"
-    },
-    {
-      "caminho": "backend/internal/infra/ooxml/formatar.go",
+      "caminho": "backend/internal/rotas/root/webrotas/jobs/rotas.go",
       "acao": "alterar",
       "responsavel": "codador"
     },
     {
-      "caminho": "backend/internal/infra/ooxml/formatar_test.go",
+      "caminho": "backend/internal/rotas/root/webrotas/jobs/pipeline_test.go",
       "acao": "alterar",
       "responsavel": "testador"
     },
     {
-      "caminho": "backend/internal/domain/documento/service/estrutura.go",
+      "caminho": "backend/internal/rotas/root/webrotas/documentos/analise_test.go",
+      "acao": "alterar",
+      "responsavel": "testador"
+    },
+    {
+      "caminho": "backend/internal/data/postgres/job.go",
       "acao": "alterar",
       "responsavel": "codador"
     },
     {
-      "caminho": "backend/internal/domain/documento/service/estrutura_test.go",
-      "acao": "alterar",
-      "responsavel": "testador"
-    },
-    {
-      "caminho": "backend/rulesets/abnt-14724/v1.yaml",
-      "acao": "ler",
-      "responsavel": "testador"
-    },
-    {
-      "caminho": "backend/internal/domain/cdm/fallback.go",
+      "caminho": "backend/internal/data/contracts/contratos.go",
       "acao": "alterar",
       "responsavel": "codador"
     },
     {
-      "caminho": "backend/internal/domain/cdm/fallback_limites_test.go",
+      "caminho": "backend/internal/data/postgres/conexao.go",
+      "acao": "alterar",
+      "responsavel": "codador"
+    },
+    {
+      "caminho": "backend/internal/data/postgres/postgres_integration_test.go",
       "acao": "alterar",
       "responsavel": "testador"
+    },
+    {
+      "caminho": "backend/internal/data/postgres/f2_http_integration_test.go",
+      "acao": "alterar",
+      "responsavel": "testador"
+    },
+    {
+      "caminho": "backend/cmd/api/main.go",
+      "acao": "alterar",
+      "responsavel": "codador"
     },
     {
       "caminho": "docs/contrato-api.md",
-      "acao": "alterar",
-      "responsavel": "principal"
-    },
-    {
-      "caminho": "docs/plano-backend.md",
-      "acao": "alterar",
-      "responsavel": "principal"
-    },
-    {
-      "caminho": "docs/estado-do-backend.md",
       "acao": "alterar",
       "responsavel": "principal"
     }
@@ -147,220 +144,316 @@
   "contratos": [
     {
       "id": "C1",
-      "descricao": "ORIGEM HONESTA NA CAMADA 1 (backend/internal/infra/ooxml/blocos.go + backend/internal/domain/cdm/bloco.go). Hoje ClassificarPorEstiloDocx grava Origem: cdm.OrigemEstiloDocx em TODOS os caminhos, inclusive no bloco que virou cdm.Citacao apenas por bruto.RecuoEsquerdaTwips > limiarRecuoCitacaoTwips com confiancaRecuoCitacao 0,5. Fato medido que CONTRADIZ 'origem declarada pelo documento' como piso: o palpite geometrico de 0,5 seria autorizado. Correcao na raiz: o caminho do recuo passa a gravar cdm.OrigemHeuristica; estilo nomeado (Citao, Blocodecitao, Quote, IntenseQuote, Title, Normal, HeadingN) e w:tbl seguem OrigemEstiloDocx/0,95, e o default sem estilo segue Paragrafo/0,2/OrigemEstiloDocx. A assinatura exportada ClassificarPorEstiloDocx(BlocoBruto) cdm.Bloco NAO muda; origem passa a ser decidida junto do papel (helper interno a cargo do codador). Invariantes preservadas: Confianca do recuo continua 0,5, abaixo de config.LimiteConsulta, e OrigemHeuristica nao entra nas exclusoes de candidato do fallback (fallback.go:87 exclui so Usuario e LLM), logo o bloco segue candidato ao desempate do LLM; cdm.AplicarHeuristica nao o reescreve porque sua guarda C5 exige Papel == Paragrafo. O comentario de cdm.Origem em bloco.go:74 ('QUEM classificou o bloco') e o de ClassificarPorEstiloDocx passam a dizer o que a semantica virou: OrigemEstiloDocx = o documento DECLARA o papel; OrigemHeuristica = palpite automatico, de qualquer camada. Renomear a funcao e sugestao, nao exigencia."
+      "descricao": "PORTA NOVA (assinatura proposta, nao existe hoje) em backend/internal/domain/job/repository/reenfileiramento.go: type ReenfileiramentoJobRepo interface { SalvarDoDono(ctx context.Context, solicitante vo.Dono, job entity.Job, statusAtual entity.StatusJob) error }. Porta segregada pelo idioma das quatro existentes (consulta.go, criacao.go, execucao.go, reivindicacao.go). Diferenca declarada em relacao a ExecucaoJobRepo.Salvar: aquela e a porta do WORKER, sem dono; esta exige o filtro de dono por EXISTS em documentos (usuario_id OR sessao_id, via vo.Dono.ParaColunas) no MESMO comando do compare-and-set sobre status. Grava status, erro, progresso, iniciado_em e finalizado_em apenas se a linha for do solicitante E o status no banco ainda for statusAtual; tentativas NAO e zerado. Zero linhas afetadas e CONFLITO (errors.NovoErroConflito), nunca sucesso silencioso - mesma regra de ExecucaoJobRepo.Salvar."
     },
     {
       "id": "C2",
-      "descricao": "RULESET DECLARA A MEDIDA, COM LISTA BRANCA DE PAPEIS (backend/internal/domain/ruleset/definicao.go + backend/rulesets/_schema.json). Campo novo OPCIONAL na Definicao, irmao de Pagina e Corpo, assinatura proposta: EntrelinhaPorPapel map[string]float64 com tag json:\"entrelinha_por_papel,omitempty\" yaml:\"entrelinha_por_papel,omitempty\". As chaves aceitas sao SOMENTE os quatro papeis de excecao da §5.2: \"citacao\", \"referencia\", \"legenda\", \"nota_rodape\". Lista branca literal no pacote ruleset, e NAO delegacao a cdm.ParaPapel: delegar aceitaria \"paragrafo\" (grupo identico a ReferenciasCorpo, que filtra Papel == Paragrafo, destruindo a disjuncao de C3 e produzindo duas chamadas de AplicarEntrelinha sobre os mesmos ordinais, a segunda sobrescrevendo em silencio) e \"tabela\" (todo ordinal w:tbl entraria no plano e o mutador recusaria, brickando qualquer documento com tabela, sem acao humana). A lista branca tambem evita a aresta domain/ruleset -> domain/cdm e exclui \"secao\", de que C3 depende. Valor: multiplicador de linha validado pelo ValidarEntrelinha existente (1.0 vira w:line=240; 1.5 vira 360). Ausencia da chave significa 'a norma e silente, preserve o documento', como nos cinco ponteiros de Corpo; mapa vazio equivale a ausencia. Validar roda apos Corpo.validar() e devolve *errors.ErroValidacao com campo \"entrelinha_por_papel\" para chave fora da lista branca e campo \"corpo\", herdado de ValidarEntrelinha, para medida nao representavel. omitempty e CONTRATO de imutabilidade, nao estilo: inserirRuleset compara definicao=$4::jsonb e o checksum e sha256 do json.Marshal, logo a Definicao lida de abnt-14724/v1.yaml precisa continuar serializando SEM a chave nova. O schema recebe a propriedade NA RAIZ, type object, additionalProperties false, com as quatro propriedades number exclusiveMinimum 0 — a raiz segue additionalProperties false. O schema e o gate real: infra/ruleset/carregar.go decodifica YAML para objeto generico e faz json.Marshal/Unmarshal, entao a tag yaml nao participa da leitura de perfil. O erro de medida invalida sai com campo \"corpo\", herdado de ValidarEntrelinha, e nao com \"entrelinha_por_papel\": aceito de proposito para nao duplicar o validador, e por isso precisa ficar registrado em docs/contrato-api.md, porque e mensagem enganosa para quem consome o 400 no front."
+      "descricao": "SERVICO DE DOMINIO NOVO (assinatura proposta) em backend/internal/domain/job/reenfileiramento/servico.go: NovoServico(jobs repository.ReenfileiramentoJobRepo, consultas *consulta.Servico) (*Servico, error), com ErroArgumentoNulo por dependencia nil (idioma de criacao/consulta), e func (s *Servico) Reenfileirar(ctx context.Context, solicitante vo.Dono, id uuid.UUID) (entity.Job, error). Fluxo: consulta.Servico.Obter (leitura escopada ao dono; job inexistente e job de terceiro devolvem o MESMO ErroNaoEncontrado) -> captura statusAnterior ANTES de qualquer mutacao -> Job.Reenfileirar (entity/job.go:165, JA EXISTE e ja zera erro, resultado, progresso e timestamps; falhou para pendente ja e permitido em entity/status.go:40, e concluido/executando caem no conflito de validarTransicao) -> SalvarDoDono(ctx, solicitante, job, statusAnterior). NAO filtra por TipoJob: falhou para analisando e falhou para formatando sao ambos validos em documento/entity/status.go:48. Erros: ErroValidacao em dono/id (herdado de validarConsulta), ErroNaoEncontrado, ErroConflito."
     },
     {
       "id": "C3",
-      "descricao": "PISO DE AUTORIZACAO E GRUPOS NO PLANO (backend/internal/domain/formatador/plano.go). O piso mora em Planejar, que e a porta de validacao do fluxo e dominio puro (sem ctx, sem I/O); o adaptador nao revalida. Tipo novo proposto: GrupoEntrelinha struct { Papel cdm.Papel; Entrelinha float64; Referencias []int } e campo novo Plano.EntrelinhaPorPapel []GrupoEntrelinha, em vez de map[papel][]int, para que o invariante seja verificavel por igualdade de slice e a saida seja deterministica. Planejar mantem a assinatura (cdm.Indice, ruleset.Definicao) (Plano, error) e os erros das duas fontes sobem como vieram (*ErroValidacao da definicao vira 400; cdm.ErroRefXMLDuplicado segue identificavel por errors.E). Regra: autorizado := bloco.Origem == cdm.OrigemEstiloDocx || bloco.Origem == cdm.OrigemUsuario. Um bloco entra em grupo quando definicao.EntrelinhaPorPapel declara seu Papel E autorizado. Bloco cujo papel esta declarado mas cuja origem nao autoriza fica FORA do plano inteiro — e como ReferenciasCorpo segue exigindo Papel == cdm.Paragrafo, nenhum mutador o alcanca e o paragrafo sai preservado. Invariantes: Referencias de cada grupo em ordem crescente; grupo sem bloco autorizado NAO e emitido; grupos ordenados por Papel.String() crescente, ordenacao que SO e total porque a lista branca de C2 exclui \"secao\" (Secao(1) e Secao(2) tem o mesmo String()) — se alguem ampliar a lista branca, a chave de ordenacao precisa passar a incluir o nivel; conjuntos dois a dois disjuntos e disjuntos de ReferenciasCorpo, agora um teorema: a lista branca de C2 nao contem Paragrafo, um bloco tem um papel so, e Indice.Validar ja proibe RefXML repetido. Plano.Corpo segue aliasando a Definicao e os cinco ponteiros seguem SOMENTE LEITURA; GrupoEntrelinha herda a regra copiando apenas float64 e int."
+      "descricao": "ROTA NOVA POST /v1/jobs/{id}/reenfileirar: CaminhoReenfileiramento = /jobs/:id/reenfileirar e TratarReenfileiramento(ctx, rotas.Requisicao, rotas.Resposta) error em internal/rotas/root/webrotas/jobs, registrada no Roteador com rotas.Post. Handler: rotasutil.IDDaRota -> sessao.Existente(requisicao, recursoJob) (ausencia de cookie responde como job inexistente, nao 401) -> servico -> resposta.Aceito(job). Nao le corpo nem query. Na aplicacao: func (s *ServicoJob) Reenfileirar(ctx context.Context, dono vo.Dono, id uuid.UUID) (webmodel.JobResposta, error), com NovoServicoJob(consultas *consulta.Servico, reenfileiramentos *reenfileiramento.Servico) - assinatura ALTERADA, chamadores em cmd/api/main.go:165, data/postgres/f2_http_integration_test.go:51 e rotas/root/webrotas/jobs/pipeline_test.go:108. A resposta e o DTO publico webmodel.JobResposta ja existente, que nao carrega Resultado nem chave de storage (regra 7). 202/400/404/409."
     },
     {
       "id": "C4",
-      "descricao": "EXECUCAO DOS GRUPOS (backend/internal/infra/ooxml/formatar.go). (*Documento).AplicarPlano(formatador.Plano, MargensComplementares) error mantem assinatura e atomicidade. As etapas de grupo sao ACRESCENTADAS AO FIM da lista atual de etapas de corpo, que hoje e, em ordem: AplicarAlinhamento (se declarado), AplicarEntrelinha do corpo, AplicarRecuoPrimeiraLinha, AplicarEspacamentoAntes, AplicarEspacamentoDepois (cada um se declarado) e AplicarTipografia; para cada grupo de plano.EntrelinhaPorPapel entra uma etapa copia.AplicarEntrelinha(grupo.Referencias, grupo.Entrelinha). A posicao no fim e indiferente ao resultado porque os conjuntos sao disjuntos por C3; a redacao fixa a posicao so para o teste ser deterministico. Se qualquer etapa recusar, o receptor nao recebe partesSubstituidas e nem o delta da pagina fica. Grupo recebe SOMENTE entrelinha neste recorte: fonte, tamanho, alinhamento, recuo e espacamento continuam restritos a plano.ReferenciasCorpo, porque nao ha fonte normativa lida para tipografia de citacao. AplicarEntrelinha ja valida a medida e recusa ordinal negativo, repetido na mesma chamada, fora do documento e alvo w:tbl; o plano nao revalida. Sem log de ordinal (regra 7). Lista de grupos vazia ou nil mantem o comportamento atual byte a byte. Custo conhecido: cada grupo reparseia word/document.xml, entao os passes vao de 6 para 6+k, com k vindo do ruleset no git e nao do usuario (BAIXO, registrado, sem teto neste recorte). || QUALIFICACAO que faltava, achado do testador no RED: a frase de que a posicao dos grupos no fim e indiferente ao resultado vale SO para plano vindo de Planejar, porque a disjuncao e teorema de C3. A12 e A18 montam Plano em codigo justamente porque o TIPO admite o que Planejar nunca emite, e nesses casos a posicao IMPORTA — e a premissa do 'grupo valido escreve primeiro' em A18. || LIMITE DECLARADO DE A18, que nao tem assercao possivel de fora do pacote: o vazamento que A18 caca exige que, quando a primeira etapa de grupo escreve, o []byte de word/document.xml em copia.partesSubstituidas ainda seja o mesmo que maps.Clone compartilha com o receptor. Isso so vale porque as etapas anteriores curto-circuitam quando o conteudo nao muda (pagina.go:54 com 'if !mudou || bytes.Equal', alinhamento.go:104, tipografia.go:110), e o teste fixa a pre-condicao carregando Pagina e Corpo IDENTICOS nos dois planos. Se alguma etapa anterior aos grupos passar a substituir a parte INCONDICIONALMENTE, A18 continua verde e deixa de matar o mutante. Quem mexer na ordem ou na condicao de substituicao das etapas de pagina, alinhamento ou tipografia reabre este limite."
-    },
-    {
-      "id": "C6",
-      "descricao": "VEDAR AS FONTES NAO ESTRUTURAIS DE cdm.Tabela (backend/internal/domain/cdm/fallback.go). Duas condicoes em LADOS DIFERENTES, nao uma. (a) LADO DA ESCRITA: julgamento com Papel == cdm.Tabela e recusado em validarJulgamentos (fallback.go:162), ao lado do termo que ja existe (!j.Papel.Valido()), antes de qualquer Reclassificar de fallback.go:129. Reusar o caminho de recusa do lote e deliberado: um classificador que afirma 'este w:p e uma tabela' viola o protocolo, nao esta com confianca baixa, e e assim que resposta malformada ja e tratada hoje. Consequencia aceita: o lote inteiro perde a reclassificacao automatica e cada candidato sai como RevisaoEstrutura com acaoRevisar e motivoRespostaClassificadorInvalida. Recusar so aquele julgamento foi considerado e descartado: exigiria semantica nova de revisao por bloco para fechar o mesmo furo. SEM (a) o termo 1 de C5 defende metade da invariante. A fonte nao e nova: o julgamento Tabela sobre w:p e alcancavel desde antes deste recorte, porque o bloco de recuo ja era candidato com 0,5 e origem nao excluida; C1 apenas troca a origem desse bloco. (b) LADO DO CANDIDATO: o filtro de candidatos (fallback.go:87) passa a exigir tambem bloco.Papel != cdm.Tabela. Fecha o residual de configuracao: JEV_LIMITE_CONSULTA acima de 0,95 torna um bloco w:tbl (Tabela/0,95/OrigemEstiloDocx) candidato, e o LLM poderia marca-lo Paragrafo/OrigemLLM, que entra em ReferenciasCorpo SEM passar por C5. INVARIANTE Tabela <=> w:tbl, SUSTENTADA POR CONSTRUCAO, nao por verificacao em runtime. Nao ha check de runtime barato: Planejar e dominio puro e nao ve o XML, e o unico ponto de runtime existente e a recusa do mutador no fim do fluxo, cujo custo e justamente o brick que C5 e C6 evitam; comparar ordinais Tabela do CDM com os w:tbl do pacote exigiria passe novo no executor, fora deste recorte. Os quatro escritores de Papel, para quem acrescentar o quinto saber o que quebra: 1) ClassificarPorEstiloDocx, que emite Tabela SO por bruto.Tipo == TipoBlocoBrutoTabela (forma do no w:tbl); 2) papelDoEstiloNomeado, que nao tem caso Tabela em nenhum estilo; 3) AplicarHeuristica, que nunca emite Tabela ('Tabela 1 — ...' vira Legenda); 4) Fallback.Aplicar via Reclassificar, vedado por (a) e (b). Mais o passthrough Desserializar, que so reproduz o que alguem gravou, e nao existe seed de CDM nem codigo de migracao."
+      "descricao": "PRE-CONDICAO DE FORMATACAO, ESPELHO NOS DOIS LADOS: fila.recusarPreCondicoesDeFormatacao (infra/fila/executor.go:327-343) e webservices.recusarPreCondicaoDeFormatacao (webservices/formatacao.go:109-117) passam a aceitar documentoentity.StatusFalhou alem de analisado/formatado, e o lado WEB ganha o termo que hoje nao tem: len(documento.CDM) == 0 e conflito. O termo e obrigatorio porque a justificativa escrita no comentario de formatacao.go:107 (analisado so e alcancavel com CDM nao vazio) NAO vale para falhou: documento que falhou na ANALISE esta em falhou com CDM vazio. documento/entity/status.go:48 ja permite falhou para formatando, e o CDM e preservado (so DefinirCDM escreve a coluna, postgres/documento.go:155), entao formatar a partir de falhou usa o ultimo CDM valido. As duas mensagens fixas (msgStatusNaoFormatav e mensagemStatusNaoFormatavel) sao atualizadas em conjunto e continuam sem citar id, nome ou conteudo. O conjunto recusado passa a ser exatamente recebido, analisando e formatando."
     },
     {
       "id": "C5",
-      "descricao": "FECHAR O BRICK NA RAIZ (backend/internal/domain/documento/service/estrutura.go), DEPOIS DE C6. Bug VIVO no codigo empurrado: Corrigir chama Reclassificar(papel, 1, cdm.OrigemUsuario) sem restricao de papel, entao uma requisicao do dono pode marcar o ordinal de um w:tbl como \"paragrafo\"; o bloco entra em ReferenciasCorpo e o primeiro mutador recusa o alvo que nao e w:p, falhando o job — e falha de worker trava permanentemente o par (documento, perfil). Este recorte AMPLIARIA a exposicao, levando o mesmo caminho aos quatro papeis de excecao. Conserto: Corrigir recusa transicao PARA cdm.Tabela e transicao DE cdm.Tabela, com *errors.ErroValidacao de campo \"papel\" (400). A assinatura Corrigir(ctx, dono, id, refXML, papel) (cdm.Indice, error) nao muda. A recusa de PARA Tabela fica junto de papel.Valido(), antes de qualquer I/O; a de DE Tabela exige o bloco alvo e fica depois de localiza-lo, antes de Reclassificar. Nenhuma outra transicao passa a ser recusada. A PREMISSA FOI CORRIGIDA: 'correcao humana de ou para Tabela nunca e legitima' NAO decorre da forma do no por si so — vale porque C6 veda as fontes nao estruturais. Sem C6, o caminho w:p sem estilo com recuo -> Citacao/0,5/OrigemHeuristica (C1) -> candidato (LimiteConsulta 0,7) -> julgamento Tabela/0,96 -> w:p com Papel Tabela faria a recusa de DE Tabela CONGELAR o reparo: 400 no PATCH, bloco fora de ReferenciasCorpo e fora da lista branca de C2, formatacao omitida em silencio. C1 NAO amplia o conjunto de candidatos: antes dele o bloco de recuo ja era Citacao/0,5/OrigemEstiloDocx, e 0,5 < 0,7 com origem fora das exclusoes de fallback.go:87 ja o tornava candidato — C1 so troca a origem. A armadilha Tabela/OrigemLLM e alcancavel desde antes deste recorte; o que o recorte faria de novo e tornar o congelamento silencioso ao acrescentar o termo DE Tabela sem C6. Com C6, Tabela <=> w:tbl e verdade para dado novo e o termo DE Tabela fica correto."
+      "descricao": "GERACAO NA CHAVE DE IDEMPOTENCIA DE ANALISE (metade B), sem migration e sem porta nova. ServicoAnalise ganha consultas *consulta.Servico e NovoServicoAnalise(documentos, jobs, consultas) - assinatura ALTERADA, chamadores em cmd/api/main.go:156 e rotas/root/webrotas/documentos/analise_test.go:73. Em Analisar: jobs := consultas.ListarDoDocumento(ctx, dono, documentoID) (consulta/servico.go:54, JA escopada ao dono e ja consumida assim por ServicoFormatacao.URLFormatado) -> geracao := numero de jobs com Tipo == jobentity.TipoAnalisar E Status.Terminal() (concluido, falhou ou cancelado) -> chave := uuid.NewSHA1(espacoIdempotenciaAnalise, []byte(analisar: + documentoID.String() + : + strconv.Itoa(geracao))). Nenhuma coluna nova. A terminalidade de concluido em StatusJob.PodeTransitarPara fica INTACTA (decisao do usuario): reanalise e job NOVO, nunca transicao de volta. Consequencia observavel: enquanto a analise nao e terminal a chave nao muda e o POST repetido devolve o mesmo job; depois que ela termina, o POST cria job novo e a reanalise regrava o cdm_jsonb pelas regras vigentes. CONTINUIDADE DE DEPLOY (decisao do principal em 24/10, substitui a mitigacao operacional): a geracao 0 NAO leva sufixo e reproduz byte a byte a chave de hoje, uuid.NewSHA1(espacoIdempotenciaAnalise, []byte(\"analisar:\"+documentoID.String())); o sufixo \":\"+strconv.Itoa(geracao) entra somente quando geracao > 0. Sem isso, documento com job analisar pendente ou executando no momento do deploy receberia chave diferente no proximo POST e ganharia um SEGUNDO job de analise concorrente. A assimetria e deliberada e precisa de comentario no codigo: trocar por sufixo incondicional nao quebra nenhum teste de geracao >= 1, so reabre a janela de deploy."
+    },
+    {
+      "id": "C6",
+      "descricao": "CONTRATO PUBLICO (docs/contrato-api.md): (a) declarar POST /v1/jobs/{id}/reenfileirar - 202 com o job em pendente, 400 para id invalido, 404 para ausencia de sessao, job inexistente ou job de terceiro, 409 para job que nao esta em falhou; (b) QUALIFICAR a promessa de contrato-api.md:165 (chamar duas vezes devolve o MESMO job), hoje incondicional: passa a valer somente enquanto o job de analise nao e terminal - depois de concluida, falhada ou cancelada, um POST novo cria job novo e reanalisa; (c) corrigir o limite 3 da secao de formatar (nao existe rota de cancelamento nem de nova tentativa / aquele documento nao formata mais com aquele perfil), que deixa de ser verdade; (d) registrar que falhou passa a ser status aceito por POST .../formatar quando ha CDM, e que o 409 cobre recebido, analisando, formatando ou ausencia de CDM."
+    },
+    {
+      "id": "C7",
+      "descricao": "ADAPTADOR E FIACAO: RepositorioJob (data/postgres/job.go) implementa SalvarDoDono com UPDATE jobs SET ... WHERE id = $1 AND status = $2 AND EXISTS (SELECT 1 FROM documentos d WHERE d.id = jobs.documento_id AND (d.usuario_id = $x OR d.sessao_id = $y)), seguindo o idioma de ObterPorID/ListarPorDocumento (filtro de dono no WHERE, nunca em Go) e de Salvar (zero linhas = conflito); contracts.GerenciadorDados ganha JobsReenfileiramento() ReenfileiramentoJobRepo com o alias correspondente em data/contracts/contratos.go e o metodo em data/postgres/conexao.go; cmd/api/main.go monta reenfileiramento.NovoServico e o injeta em NovoServicoJob, e passa consultas para NovoServicoAnalise. Acesso a dados segue exclusivamente por data/contracts (regra 6) e o dominio nao importa infra alem de internal/infra/errors."
     }
   ],
   "criterios": [
     {
       "id": "A1",
       "contrato": "C1",
-      "cenario": "BlocoBruto paragrafo, EstiloNomeado vazio, RecuoEsquerdaTwips 2268 (4 cm, acima de 567)",
-      "esperado": "cdm.Bloco com Papel Citacao, Confianca 0,5 e Origem cdm.OrigemHeuristica; e a assercao de blocos_test.go:738, hoje OrigemEstiloDocx, que precisa ser invertida",
-      "verificacao": "V2"
+      "cenario": "Job de formatacao em falhou de um documento do solicitante; SalvarDoDono com statusAtual=falhou e o job ja mutado por Job.Reenfileirar.",
+      "esperado": "Uma linha afetada; releitura mostra status=pendente, erro vazio, progresso 0, iniciado_em e finalizado_em nulos e tentativas PRESERVADO (nao zerado).",
+      "verificacao": "V7"
     },
     {
       "id": "A2",
       "contrato": "C1",
-      "cenario": "Blocos brutos sem recuo com EstiloNomeado \"Citao\", \"Normal\" e \"Heading1\", e um bloco w:tbl",
-      "esperado": "Citacao/0,95, Paragrafo/0,95, Secao(1)/0,95 e Tabela/0,95, todos com Origem cdm.OrigemEstiloDocx; falsifica tanto reverter A1 quanto rebaixar a origem do caminho declarado",
-      "verificacao": "V2"
-    },
-    {
-      "id": "A13",
-      "contrato": "C1",
-      "cenario": "INVARIANTE QUE C1 REIVINDICA. Dois blocos Citacao no indice: 0,5/OrigemHeuristica (recuo) e 0,95/OrigemEstiloDocx (estilo); politica default de producao (LimiteConsulta 0,7), via o helper candidatosConsultados de cdm/fallback_test.go:209",
-      "esperado": "Exatamente um candidato consultado, o de origem heuristica e confianca 0,5: OrigemHeuristica nao entra nas exclusoes de fallback.go:87. Falsifica tanto excluir OrigemHeuristica do fallback quanto elevar a confianca do recuo acima de 0,7",
-      "verificacao": "V6"
+      "cenario": "Mesmo job, mas o solicitante e o dono de OUTRO documento (sessao diferente).",
+      "esperado": "Zero linhas afetadas, erro de conflito, e a linha do job segue intacta em falhou. BLINDAGEM contra o mutante remover o EXISTS de documentos do WHERE, que deixaria um terceiro reenfileirar job alheio conhecendo o UUID.",
+      "verificacao": "V7"
     },
     {
       "id": "A3",
-      "contrato": "C2",
-      "cenario": "Definicao carregada de backend/rulesets/abnt-14724/v1.yaml, que nao declara a chave nova",
-      "esperado": "EntrelinhaPorPapel nil, Validar() sem erro e json.Marshal da Definicao sem a substring \"entrelinha_por_papel\": o checksum sha256 e o jsonb da versao ja semeada nao mudam. LIMITE DO QUE A3 MEDE, declarado pelo testador: internal/infra/ruleset importa internal/domain/ruleset, entao um teste em package ruleset nao pode importar o carregador sem ciclo, e V1 nao inclui infra/ruleset. A3 usa yaml.Unmarshal direto na Definicao: exercita a tag yaml, NAO o caminho schema -> json.Marshal/Unmarshal que roda em producao. A parte de contrato de imutabilidade (json.Marshal sem a substring, mapa vazio equivalendo a ausencia) e exata. Quem cobre o caminho real e A14(a) mais TestCarregarPerfilABNT14724, ambos em V6 — ou seja A3 ISOLADO NAO PROVA que o perfil semeado atravessa o carregador sem a chave",
-      "verificacao": "V1"
+      "contrato": "C1",
+      "cenario": "A linha foi para executando entre a leitura e a escrita; SalvarDoDono e chamado com statusAtual=falhou.",
+      "esperado": "Zero linhas afetadas, erro de conflito, linha permanece executando. BLINDAGEM contra o mutante remover AND status = $2 do WHERE, que sobrescreveria job em execucao e faria dois workers avancarem o mesmo job.",
+      "verificacao": "V7"
     },
     {
       "id": "A4",
       "contrato": "C2",
-      "cenario": "Tabela de Definicao valida exceto o campo novo. Aceitos: {\"citacao\": 1.0}, {\"referencia\": 1.0}, {\"legenda\": 1.0}, {\"nota_rodape\": 1.0}. Rejeitados, um termo invalido por caso: {\"paragrafo\": 1.0}, {\"tabela\": 1.0}, {\"secao\": 1.0}, {\"titulo\": 1.0}, {\"citação\": 1.0}, {\"\": 1.0}, {\"citacao\": 0}, {\"citacao\": -1}, {\"citacao\": NaN}, {\"citacao\": +Inf}, {\"citacao\": 0.49/240}",
-      "esperado": "Aceitos sem erro; rejeitados devolvem *errors.ErroValidacao, com campo \"entrelinha_por_papel\" nas chaves fora da lista branca e campo \"corpo\" nas medidas invalidas. \"paragrafo\" e \"tabela\" sao os casos que provam a lista branca: o primeiro quebraria a disjuncao de C3, o segundo brickaria todo documento com tabela. DETERMINISMO, decisao do principal sobre o achado do RED: o testador mediu que, com dois defeitos coexistindo ({\"paragrafo\": 1.0, \"citacao\": 0}), o campo do erro 400 varia conforme a ordem de iteracao do mapa — 'entrelinha_por_papel' ou 'corpo' — porque Validar devolve no primeiro erro. Indeterminismo observavel na API nao vai para a documentacao: a validacao roda em DUAS PASSADAS, primeiro varrendo TODAS as chaves contra a lista branca e so depois medindo os valores, em ordem determinada. O campo para chave fora da lista e 'entrelinha_por_papel'. O testador acertou em nao escrever assercao flaky para o caso anterior",
+      "cenario": "Reenfileirar com job falhou do dono; fake de ReenfileiramentoJobRepo captura os argumentos recebidos.",
+      "esperado": "Devolve o job em pendente e o repositorio recebe statusAtual == entity.StatusFalhou (capturado antes da mutacao). BLINDAGEM contra o mutante passar job.Status depois de Job.Reenfileirar, que mandaria pendente ao compare-and-set e nunca casaria com a linha.",
       "verificacao": "V1"
     },
     {
-      "id": "A14",
-      "contrato": "C2",
-      "cenario": "FORMA DO ARQUIVO, QUE E O QUE O ADIAMENTO DO v2 PROTEGE. YAML inline passado a infra/ruleset.Carregar, no molde de TestCarregarSemChavesSilentesProduzNil (carregar_test.go:231): (a) perfil valido com entrelinha_por_papel: {citacao: 1.0} na raiz; (b) o mesmo com citacao: 0; (c) com citacao: \"simples\"; (d) com a chave aninhada dentro de corpo; (e) com entrelinha_por_papel: {paragrafo: 1.0}",
-      "esperado": "(a) carrega com EntrelinhaPorPapel igual a {\"citacao\": 1.0}; (b) a (e) devolvem *errors.ErroValidacao com campo \"ruleset\" e a mensagem fixa \"conteudo de ruleset invalido\". O criterio afere RECUSA e a mensagem fixa, e NAO distingue qual gate recusou: erroConteudo e a unica saida de erro de Carregar, usada por schema, json.Unmarshal e Definicao.Validar. A separacao vem dos cenarios, nao da mensagem — (a) prova o nome da propriedade na raiz, (d) prova additionalProperties false em corpo, (e) prova que a lista branca atravessa o arquivo. Sem este criterio, nome errado ou aninhamento em corpo deixa todos os outros criterios e V1/V2/V4 verdes e o erro so aparece dentro de arquivo imutavel",
-      "verificacao": "V6"
-    },
-    {
       "id": "A5",
-      "contrato": "C3",
-      "cenario": "TERMO 1 DO PISO. Definicao com {\"citacao\": 1.0}; indice com Citacao/0,95/OrigemEstiloDocx em RefXML 3 e Paragrafo/0,95/OrigemEstiloDocx em RefXML 0 e 1",
-      "esperado": "Plano.EntrelinhaPorPapel igual a [{Papel: cdm.Citacao, Entrelinha: 1.0, Referencias: [3]}] e ReferenciasCorpo [0 1]; remover o termo OrigemEstiloDocx da condicao composta derruba este caso",
+      "contrato": "C2",
+      "cenario": "Job em concluido do proprio dono.",
+      "esperado": "ErroConflito e ZERO chamadas ao repositorio. BLINDAGEM contra o mutante atribuir job.Status = StatusPendente direto em vez de chamar Job.Reenfileirar, que burlaria PodeTransitarPara e reabriria job terminal.",
       "verificacao": "V1"
     },
     {
       "id": "A6",
-      "contrato": "C3",
-      "cenario": "TERMO 2 DO PISO. Definicao com {\"legenda\": 1.0}; indice com Legenda/1,0/OrigemUsuario em RefXML 5, o estado que PATCH /v1/documentos/{id}/estrutura grava",
-      "esperado": "Grupo [{Legenda, 1.0, [5]}]; remover o termo OrigemUsuario derruba este caso, e nenhum dos dois termos sozinho satisfaz A5 e A6 ao mesmo tempo",
+      "contrato": "C2",
+      "cenario": "Job em executando do proprio dono (termo distinto de A5: outro case de PodeTransitarPara).",
+      "esperado": "ErroConflito e zero chamadas ao repositorio.",
       "verificacao": "V1"
     },
     {
       "id": "A7",
-      "contrato": "C3",
-      "cenario": "Definicao com {\"citacao\": 1.0}; indice com Citacao/0,5/OrigemHeuristica em RefXML 2 (citacao detectada so pelo recuo, conforme C1) entre Paragrafo/OrigemEstiloDocx em 1 e 3",
-      "esperado": "Nenhum grupo emitido e ReferenciasCorpo [1 3]: o ordinal 2 nao aparece em nenhum conjunto do plano, logo nenhum mutador o alcanca e o paragrafo do autor fica como ele escreveu. Mata o mutante que amplia o piso para OrigemHeuristica",
+      "contrato": "C2",
+      "cenario": "Job inexistente, e job existente de outro dono (dois casos).",
+      "esperado": "Nos dois, o MESMO ErroNaoEncontrado de recurso job e zero chamadas ao repositorio. BLINDAGEM contra o mutante ler por ExecucaoJobRepo.ObterPorIDInterno em vez de consulta.Servico.Obter, que removeria o filtro de dono da leitura.",
       "verificacao": "V1"
     },
     {
       "id": "A8",
-      "contrato": "C3",
-      "cenario": "DOIS MUTANTES QUE SO ESTE CRITERIO MATA. (a) Definicao com {\"referencia\": 1.0, \"legenda\": 1.0, \"nota_rodape\": 1.0} e indice com Referencia/0,6/OrigemHeuristica (propagacao por regiao) e Legenda/0,8/OrigemHeuristica (regra textual), os valores reais de confiancaRegiao e confiancaRegraTextual; (b) Definicao com {\"citacao\": 1.0} e indice com Citacao/0,95/OrigemLLM, o estado que fallback.go:129 grava",
-      "esperado": "Plano.EntrelinhaPorPapel vazio nos dois casos. (a) mata o mutante que troca o piso por limiar de confianca: Confianca >= 0,6 sobrevive a A5, A6 e A7. (b) mata o mutante que acrescenta || bloco.Origem == cdm.OrigemLLM, que sobrevive a todos os outros criterios e faria palpite de LLM com confianca alta mutar o documento, contra a decisao de produto, imune a qualquer piso por confianca",
+      "contrato": "C2",
+      "cenario": "solicitante vo.Dono vazio, e id uuid.Nil (dois casos, um termo cada).",
+      "esperado": "ErroValidacao no campo dono e no campo id respectivamente, antes de qualquer I/O.",
       "verificacao": "V1"
     },
     {
       "id": "A9",
-      "contrato": "C3",
-      "cenario": "Dois casos de regressao e vazio: (a) Definicao sem a chave nova, indice com Paragrafo e Citacao autorizada; (b) Definicao com {\"citacao\": 1.0} e indice sem nenhum bloco Citacao",
-      "esperado": "(a) EntrelinhaPorPapel nil ou vazio e ReferenciasCorpo identico ao comportamento atual; (b) nenhum grupo vazio emitido. Falsifica emitir grupo por papel declarado em vez de por bloco autorizado",
+      "contrato": "C2",
+      "cenario": "NovoServico(nil, consultas) e NovoServico(jobs, nil).",
+      "esperado": "ErroArgumentoNulo nomeando o argumento ausente e servico nil.",
       "verificacao": "V1"
     },
     {
       "id": "A10",
-      "contrato": "C3",
-      "cenario": "Determinismo e propagacao de erro: indice com blocos fora de ordem crescente de RefXML, Citacao/0,95/OrigemEstiloDocx em 9 e em 4 e Legenda/1,0/OrigemUsuario em 7, Definicao com {\"citacao\": 1.0, \"legenda\": 1.0}; depois indice com RefXML repetido; depois Definicao com margens que consomem a pagina",
-      "esperado": "Grupos [{Citacao, 1.0, [4 9]}, {Legenda, 1.0, [7]}] nessa ordem (Papel.String() crescente), interseccao vazia entre grupos e com ReferenciasCorpo; indice duplicado devolve erro que satisfaz errors.E(err, cdm.ErroRefXMLDuplicado) e Plano zero; definicao invalida devolve *errors.ErroValidacao e Plano zero",
+      "contrato": "C2",
+      "cenario": "Job de tipo analisar em falhou.",
+      "esperado": "Tambem e reenfileirado: o job volta a pendente. BLINDAGEM contra o mutante acrescentar filtro Tipo == TipoFormatar, que responderia conflito e deixaria a analise falhada irrecuperavel por esta rota.",
       "verificacao": "V1"
     },
     {
       "id": "A11",
-      "contrato": "C4",
-      "cenario": "DOCX com w:p 0 e 1 de corpo e w:p 2 com estilo de citacao; Definicao com corpo.entrelinha 1.5 e {\"citacao\": 1.0}; plano vindo de Planejar; AplicarPlano seguido de Salvar",
-      "esperado": "w:spacing dos ordinais 0 e 1 com line=360 lineRule=auto e do ordinal 2 com line=240 lineRule=auto; sequencia de runas de todos os w:t identica a da entrada; partes do ZIP fora de word/document.xml iguais byte a byte; repetir AplicarPlano dez vezes nao muda a saida",
-      "verificacao": "V2"
+      "contrato": "C3",
+      "cenario": "POST /v1/jobs/{id}/reenfileirar com cookie de sessao do dono e job em falhou.",
+      "esperado": "202 com corpo webmodel.JobResposta, status pendente e progresso 0; o corpo NAO contem resultado nem qualquer chave de storage (regra 7).",
+      "verificacao": "V3"
     },
     {
       "id": "A12",
+      "contrato": "C3",
+      "cenario": "Mesmo POST sem cookie de sessao.",
+      "esperado": "404 do recurso job, sem Set-Cookie. BLINDAGEM contra o mutante usar sessao.Garantir em vez de sessao.Existente, que criaria sessao nova e transformaria a resposta em oraculo de existencia.",
+      "verificacao": "V3"
+    },
+    {
+      "id": "A13",
+      "contrato": "C3",
+      "cenario": "id de rota nao-uuid; e job concluido do dono (dois casos).",
+      "esperado": "400 com mensagem fixa de id invalido; e 409 sem eco de id ou conteudo.",
+      "verificacao": "V3"
+    },
+    {
+      "id": "A14",
       "contrato": "C4",
-      "cenario": "Plano montado em codigo com um grupo cujo Referencias aponta para um ordinal de w:tbl — estado que C5 passa a tornar inalcancavel pelo HTTP, mas que o tipo Plano ainda permite",
-      "esperado": "AplicarPlano devolve erro e o pacote salvo continua igual ao anterior a chamada, inclusive sem o delta de pagina: a falha e atomica. Falsifica aplicar grupos fora da copia transacional",
+      "cenario": "webservices Formatar com documento DOCX em falhou e CDM nao vazio.",
+      "esperado": "202 e job de formatacao criado. BLINDAGEM contra o mutante manter a condicao restrita a analisado/formatado - hoje este caso responde 409 e esta fixado em formatacao_test.go:314, teste herdado que precisa ser atualizado antes do codigo (regra 13).",
       "verificacao": "V2"
     },
     {
       "id": "A15",
-      "contrato": "C5",
-      "cenario": "TERMO 1. Documento em StatusAnalisado cujo bloco em RefXML 4 e Paragrafo; Corrigir(..., refXML 4, cdm.Tabela)",
-      "esperado": "*errors.ErroValidacao com campo \"papel\", indice nao gravado e repositorio sem chamada de escrita",
-      "verificacao": "V6"
+      "contrato": "C4",
+      "cenario": "webservices Formatar com documento DOCX em falhou e CDM VAZIO (falha ocorrida na analise).",
+      "esperado": "409 com a mensagem fixa de CDM ausente, sem criar job. BLINDAGEM contra o mutante aceitar falhou sem o termo len(CDM)==0, que criaria um job que o worker recusa e devolveria o par documento/perfil ao estado travado que o recorte existe para destravar.",
+      "verificacao": "V2"
     },
     {
       "id": "A16",
-      "contrato": "C5",
-      "cenario": "TERMO 2. Documento em StatusAnalisado cujo bloco em RefXML 4 e Tabela (produzido pela forma do no w:tbl); Corrigir(..., refXML 4, cdm.Paragrafo) e, em outro caso, cdm.Citacao",
-      "esperado": "Nos dois casos *errors.ErroValidacao com campo \"papel\" e nenhuma escrita: e exatamente a sequencia que hoje brica o par (documento, perfil). Falsifica guardar so a transicao PARA Tabela",
-      "verificacao": "V6"
+      "contrato": "C4",
+      "cenario": "webservices Formatar com recebido, analisando e formatando (um caso por status) e com formato nao DOCX.",
+      "esperado": "409 nos tres status e 400 no campo formato; o conjunto recusado nao encolhe. BLINDAGEM contra o mutante trocar a condicao por documento.Status != StatusRecebido, que passaria a aceitar analisando e formatando.",
+      "verificacao": "V2"
     },
     {
       "id": "A17",
-      "contrato": "C5",
-      "cenario": "ESCOPO DA GUARDA DE C5, nao o caminho do LLM. Bloco Paragrafo em RefXML 4 corrigido para cdm.Referencia, e bloco Citacao corrigido para cdm.Paragrafo — os dois pares sao nao-Tabela",
-      "esperado": "Sucesso, bloco com Papel novo, Confianca 1 e OrigemUsuario, indice gravado. Prova apenas que a guarda de C5 e estreita e nao recusa reclassificacao legitima; NAO cobre bloco w:p com Papel Tabela, estado que C6 torna inalcancavel para dado novo e que, em linha legada ja gravada, e pendencia de dados, nao de desenho",
-      "verificacao": "V6"
-    },
-    {
-      "id": "A19",
-      "contrato": "C6",
-      "cenario": "LADO DA ESCRITA. Fake de ClassificadorEstrutura devolve, para um lote de dois candidatos w:p (Citacao/0,5/OrigemHeuristica e Paragrafo/0,2/OrigemEstiloDocx), um julgamento com Papel cdm.Tabela e Confianca 0,96, acima do LimiteAutomatico da politica default de producao, e outro julgamento valido",
-      "esperado": "Os DOIS candidatos recebem RevisaoEstrutura com acaoRevisar e motivoRespostaClassificadorInvalida, inclusive o que recebeu julgamento valido, e nenhuma das duas entradas do indice muda Papel, Confianca ou Origem (nenhuma com OrigemLLM). A assercao sobre o candidato de julgamento VALIDO e o que fixa ONDE o termo mora: uma recusa posta em Aplicar depois da linha 122, por bloco, nao reprova o lote e deixaria esse candidato reclassificado, passando se a assercao fosse apenas 'nenhum bloco com OrigemLLM'. Remover o termo de validarJulgamentos tambem derruba o caso, porque o w:p viraria Tabela/OrigemLLM e a invariante de C5 cairia",
-      "verificacao": "V6"
-    },
-    {
-      "id": "A20",
-      "contrato": "C6",
-      "cenario": "LADO DO CANDIDATO, que exige limite configurado alto para exercitar algo. Politica com LimiteConsulta 0,96, LimiteConfirmacao 0,97 e LimiteAutomatico 0,99; indice com um bloco Tabela/0,95/OrigemEstiloDocx (o que ClassificarPorEstiloDocx emite para w:tbl) e um bloco Paragrafo/0,2/OrigemEstiloDocx",
-      "esperado": "A slice de candidatos CAPTURADA pelo fake (classificador de eco que guarda o lote recebido) tem exatamente um elemento, o Paragrafo, e nunca o bloco Tabela; o bloco Tabela sai sem revisao e sem reclassificacao. Com LimiteConsulta default 0,7 o caso nao exercitaria nada, porque 0,95 ja excluiria o bloco por confianca: o limite alto e o que isola o termo novo",
-      "verificacao": "V6"
+      "contrato": "C4",
+      "cenario": "Executor roda job formatar reenfileirado cujo documento esta em falhou com CDM valido e perfil ativo.",
+      "esperado": "Nao recusa: documento transita falhou para formatando para formatado e o artefato e gravado no storage. BLINDAGEM contra o mutante nao relaxar o lado do worker (executor.go:336), que e exatamente o acoplamento medido: o job reenfileirado seria reivindicado e recusado por conflito.",
+      "verificacao": "V4"
     },
     {
       "id": "A18",
       "contrato": "C4",
-      "cenario": "ATOMICIDADE ENTRE CHAMADAS, com grupo valido ANTES do que falha. Documento com w:p 0 e 1 de corpo, w:p 2 de citacao e um w:tbl em 3. Primeiro AplicarPlano com plano valido (grupo [{Citacao, 1.0, [2]}]) e Salvar, guardando os bytes. Segundo AplicarPlano sobre o MESMO *Documento com DOIS grupos, nesta ordem: [{Citacao, 2.0, [2]}], valido, e um grupo apontando o ordinal 3 (w:tbl), que erra. A ordem e o ponto: com um unico grupo, e justamente o que falha, uma etapa que valide antes de escrever nunca chega a vazar e o criterio passa vazio. O grupo valido precisa escrever primeiro.",
-      "esperado": "O segundo AplicarPlano devolve erro e Salvar reproduz exatamente os bytes guardados depois do primeiro — line=240 no ordinal 2, nao 480. O que esta sendo cacado: copia := *documento e copia RASA de Documento{arquivos []*zip.File, partesSubstituidas map[string][]byte} (pacote.go:25-28) e a atomicidade so foi verificada no nivel do mapa. arquivos e somente leitura (pacote.go:99, partes.go:63, recuo.go:232; gravarParte copia FileHeader por valor e realoca Extra), entao o vazamento possivel e mutar IN-PLACE um []byte que maps.Clone compartilha entre a copia e o receptor. Este e o unico criterio que falha se uma etapa de grupo escrever assim em vez de passar por SubstituirParte",
+      "cenario": "Executor roda job formatar cujo documento esta em falhou com CDM vazio.",
+      "esperado": "Conflito com msgCDMAusente, ZERO chamadas a MarcarFalha e documento sem transicao. BLINDAGEM contra o mutante remover o termo len(documento.CDM) == 0 do executor, que seguiria para Desserializar e viraria 500 depois de ja ter transitado o documento.",
+      "verificacao": "V4"
+    },
+    {
+      "id": "A19",
+      "contrato": "C4",
+      "cenario": "Executor com documento em recebido, analisando e formatando (um caso por status).",
+      "esperado": "Conflito nos tres, sem transicao do documento; espelha A16 campo por campo, para as duas camadas nao recusarem o mesmo pedido com respostas diferentes.",
+      "verificacao": "V4"
+    },
+    {
+      "id": "A20",
+      "contrato": "C5",
+      "cenario": "Segundo POST de analise enquanto o unico job analisar do documento esta pendente.",
+      "esperado": "Mesmo job, mesmo id. BLINDAGEM contra o mutante contar todos os jobs analisar sem exigir Status.Terminal(), que criaria um segundo job concorrente analisando o mesmo documento.",
+      "verificacao": "V2"
+    },
+    {
+      "id": "A21",
+      "contrato": "C5",
+      "cenario": "Segundo POST de analise quando o job analisar anterior esta concluido.",
+      "esperado": "Job NOVO: id diferente do anterior, status pendente, tipo analisar. BLINDAGEM contra o mutante derivar a chave so do documentoID (estado de hoje, analise.go:69), que devolveria para sempre o job terminal.",
+      "verificacao": "V2"
+    },
+    {
+      "id": "A22",
+      "contrato": "C5",
+      "cenario": "Job analisar anterior em falhou; e outro caso com ele em cancelado.",
+      "esperado": "Nos dois a geracao incrementa e o POST cria job novo. BLINDAGEM contra o mutante contar apenas Status == StatusConcluido, que deixaria analise falhada ou cancelada irrecuperavel por esta rota.",
+      "verificacao": "V2"
+    },
+    {
+      "id": "A23",
+      "contrato": "C5",
+      "cenario": "Documento com um job formatar concluido e um job analisar ainda pendente.",
+      "esperado": "O POST devolve o MESMO job de analise: o job de formatacao nao entra na contagem. BLINDAGEM contra o mutante remover o filtro Tipo == TipoAnalisar, que mudaria a chave por atividade de outro tipo e criaria analise concorrente.",
+      "verificacao": "V2"
+    },
+    {
+      "id": "A24",
+      "contrato": "C5",
+      "cenario": "Derivacao pura da chave: mesma dupla (documentoID, geracao) chamada duas vezes; e geracoes 0 e 1 para o mesmo documento.",
+      "esperado": "Chave identica no primeiro caso e chaves diferentes no segundo. BLINDAGEM contra o mutante usar uuid.New() ou incluir time.Now(), que destruiria a idempotencia dentro da mesma geracao.",
+      "verificacao": "V2"
+    },
+    {
+      "id": "A25",
+      "contrato": "C5",
+      "cenario": "Invariante preservada: StatusConcluido.PodeTransitarPara(StatusPendente) e Job.Reenfileirar sobre job concluido.",
+      "esperado": "false e ErroConflito, inalterados por este recorte. BLINDAGEM contra o mutante acrescentar case StatusConcluido devolvendo novo == StatusPendente, a alternativa de uma linha que o usuario rejeitou: e a terminalidade de concluido que impede dois workers de avancarem o mesmo job.",
+      "verificacao": "V1"
+    },
+    {
+      "id": "A26",
+      "contrato": "C5",
+      "cenario": "POST de analise em documento de outro dono.",
+      "esperado": "404 e nenhum job criado: a contagem vem de ListarDoDocumento, que confere o documento do solicitante antes de listar. BLINDAGEM contra o mutante contar sobre uma leitura de jobs sem dono, que exporia a existencia e a quantidade de analises de documento alheio.",
+      "verificacao": "V2"
+    },
+    {
+      "id": "A27",
+      "contrato": "C6",
+      "cenario": "Leitura de docs/contrato-api.md depois do recorte.",
+      "esperado": "Contem a secao de POST /v1/jobs/{id}/reenfileirar com 202/400/404/409; a promessa de idempotencia de analisar qualificada por enquanto o job nao e terminal; o limite 3 da secao de formatar corrigido; e falhou listado entre os status aceitos por formatar, com 409 restrito a recebido, analisando, formatando ou CDM ausente.",
+      "verificacao": "V8"
+    },
+    {
+      "id": "A28",
+      "contrato": "C7",
+      "cenario": "Fiacao completa: contracts.GerenciadorDados, data/postgres/conexao.go e cmd/api/main.go com as duas assinaturas alteradas (NovoServicoJob e NovoServicoAnalise).",
+      "esperado": "Build, vet e gofmt limpos (regra 10) com todos os chamadores de teste atualizados; nenhum import novo de infra no dominio.",
+      "verificacao": "V6"
+    },
+    {
+      "id": "A29",
+      "contrato": "C7",
+      "cenario": "Suite do backend apos o recorte, no escopo medivel nesta maquina.",
+      "esperado": "Nenhuma linha FAIL; resultado global registrado separadamente do focal, com data, comando e escopo.",
+      "verificacao": "V5"
+    },
+    {
+      "id": "A30",
+      "contrato": "C5",
+      "cenario": "Chave derivada com geracao 0, comparada com a chave que analise.go:69 produz hoje para o mesmo documentoID.",
+      "esperado": "Identicas. BLINDAGEM contra o mutante aplicar o sufixo :0 incondicionalmente, que nao falha em nenhum caso de geracao >= 1 e reabre a janela de deploy: job analisar em voo passaria a nao casar com a chave nova e um segundo job concorrente seria criado para o mesmo documento.",
       "verificacao": "V2"
     }
   ],
   "verificacoes": [
     {
       "id": "V1",
-      "comando": "go test ./internal/domain/formatador ./internal/domain/ruleset -race -count=1 -cover",
+      "comando": "go test ./internal/domain/job/... -count=1 -shuffle=on",
       "diretorio": "backend",
       "responsavel": "testador",
-      "estado": "passou",
-      "evidencia": "VERDE em 17/10/2026, dir backend: ok internal/domain/formatador 1.017s cobertura 93,8% de statements; ok internal/domain/ruleset 1.045s cobertura 98,8%. RED anterior era por COMPILACAO (GrupoEntrelinha, Plano.EntrelinhaPorPapel e Definicao.EntrelinhaPorPapel indefinidos). Cobertura NAO se moveu ao acrescentar os dois pinos de invariante (lista branca e disjuncao adversarial), porque eles nao acrescentam statement e sim condicao — demonstracao pratica de que cobertura de statements nao mede a regra 12."
+      "estado": "nao_executada",
+      "evidencia": ""
     },
     {
       "id": "V2",
-      "comando": "go test ./internal/infra/ooxml -race -count=1",
+      "comando": "go test ./internal/application/web/webservices/... -count=1 -shuffle=on",
       "diretorio": "backend",
       "responsavel": "testador",
-      "estado": "passou",
-      "evidencia": "VERDE em 17/10/2026, dir backend: ok internal/infra/ooxml 52.151s. RED anterior por compilacao no mesmo pacote. Inclui A18 (atomicidade entre chamadas) e o pino de sobreposicao 'ultima etapa vence'."
-    },
-    {
-      "id": "V6",
-      "comando": "go test ./internal/domain/cdm ./internal/domain/documento/service ./internal/infra/ruleset -race -count=1 -cover",
-      "diretorio": "backend",
-      "responsavel": "testador",
-      "estado": "passou",
-      "evidencia": "VERDE em 17/10/2026, dir backend: ok internal/domain/cdm 1.034s 94,6%; ok internal/domain/documento/service 1.022s 95,8%; ok internal/infra/ruleset 1.420s 82,8%. RED anterior: 4 vermelhos por ASSERCAO (A19, A20, A15, A16) e 1 por compilacao (A14)."
+      "estado": "nao_executada",
+      "evidencia": ""
     },
     {
       "id": "V3",
-      "comando": "go test ./... -race -count=1 -shuffle=on",
+      "comando": "go test ./internal/rotas/... -count=1 -shuffle=on",
       "diretorio": "backend",
       "responsavel": "testador",
-      "estado": "passou",
-      "evidencia": "VERDE em 17/10/2026, dir backend: go test ./... -race -count=1 -shuffle=on sem nenhuma linha FAIL e nenhum pacote fora de ok/no test files. Shuffle ligado de proposito: este projeto ja teve teste que passava so pela ordem alfabetica dos arquivos."
+      "estado": "nao_executada",
+      "evidencia": ""
     },
     {
       "id": "V4",
-      "comando": "go run ./cmd/rulesetctl validar --dir rulesets",
+      "comando": "go test ./internal/infra/fila/... -count=1 -shuffle=on",
       "diretorio": "backend",
-      "responsavel": "principal",
-      "estado": "passou",
-      "evidencia": "VERDE em 17/10/2026, dir backend: go run ./cmd/rulesetctl validar --dir rulesets -> '1 ruleset(s) validado(s)', exit 0. LIMITE DECLARADO, apontado pelo codador: V4 NAO exercita o schema novo, porque abnt-14724/v1.yaml e imutavel e nao declara entrelinha_por_papel. Quem exercita e A14, por YAML inline em infra/ruleset.Carregar, dentro de V6. Verificacao verde que nao cobre o que parece cobrir."
+      "responsavel": "testador",
+      "estado": "nao_executada",
+      "evidencia": ""
     },
     {
       "id": "V5",
-      "comando": "go build ./... && go vet ./... && gofmt -l . && golangci-lint run ./...",
+      "comando": "go test $(go list ./... | grep -v cmd/rulesetctl) -count=1 -shuffle=on",
       "diretorio": "backend",
       "responsavel": "principal",
-      "estado": "passou",
-      "evidencia": "VERDE em 17/10/2026, dir backend: go build ./... && go vet ./... && go vet -tags=integration ./... && gofmt -l . exit 0 sem saida; golangci-lint run ./... -> '0 issues.'. Integracao NAO executada: vet -tags=integration compila as tags mas nao sobe testcontainers, e o recorte nao toca data/postgres."
+      "estado": "nao_executada",
+      "evidencia": ""
+    },
+    {
+      "id": "V6",
+      "comando": "go build $(go list ./... | grep -v cmd/rulesetctl) && go vet $(go list ./... | grep -v cmd/rulesetctl) && gofmt -l .",
+      "diretorio": "backend",
+      "responsavel": "principal",
+      "estado": "nao_executada",
+      "evidencia": ""
+    },
+    {
+      "id": "V7",
+      "comando": "go test ./internal/data/postgres/... -tags=integration -count=1",
+      "diretorio": "backend",
+      "responsavel": "principal",
+      "estado": "nao_executada",
+      "evidencia": ""
+    },
+    {
+      "id": "V8",
+      "comando": "rg -n reenfileirar docs/contrato-api.md",
+      "diretorio": ".",
+      "responsavel": "principal",
+      "estado": "nao_executada",
+      "evidencia": ""
     }
   ],
-  "pendencias": []
+  "pendencias": [
+    "V7 (integracao) nao e executavel na maquina Windows medida em 24/10: testcontainers exige Podman conforme backend/migrations/README.md:13-27. A1, A2 e A3, que sao as blindagens do filtro de dono e do compare-and-set, dependem SO de V7 - sem execucao real nao ha PASS.",
+    "Medicao com -race e inalcancavel nesta maquina (exige cgo, sem compilador C no PATH). V1 a V5 rodam sem -race, e o recorte cria um caminho de escrita concorrente novo (reenfileiramento do dono versus Reivindicar do worker): a ausencia dessa medicao e lacuna declarada, nao resolvida.",
+    "Sem teto de reenfileiramento por dono nem backoff: o mesmo job pode ser reenfileirado indefinidamente e a fila e sequencial. Fica em F7 junto com teto de job por dono e deadline, conforme docs/estado-do-backend.md.",
+    "Formatar a partir de falhou usa o ULTIMO CDM gravado (MarcarFalha nao limpa a coluna; so DefinirCDM a escreve, postgres/documento.go:155). E o que o codigo faz hoje e nenhum contrato declarava; exigir reanalise antes de reformatar documento que falhou seria mudanca de produto e volta ao principal.",
+    "Nenhuma rota nova de observabilidade: o dono precisa do id do job para reenfileirar, e a API publica nao lista jobs por documento. A ergonomia do frontend fica pendente."
+  ]
 }
