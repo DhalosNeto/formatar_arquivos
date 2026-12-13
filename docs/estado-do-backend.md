@@ -1670,7 +1670,7 @@ serviço real.**
 
 | Severidade | Item |
 |---|---|
-| MÉDIO | `<iframe>` do preview ganhou `sandbox="allow-same-origin"` em 27/09, mas **não foi verificado em navegador real**: jsdom não renderiza PDF. Se o visualizador nativo precisar de mais permissão, o preview quebra. Conferir no Chrome e no Firefox. |
+| — | **Encerrado em 13/12:** o `sandbox="allow-same-origin"` do `<iframe>` deixava o preview em branco no Chromium (`ERR_BLOCKED_BY_CLIENT`) e foi removido, com `iframe-missing-sandbox` desligada só na linha. Conferido no navegador interno; Chrome, Edge e Firefox reais não testados. |
 | MÉDIO | Prazo e concorrência do conversor são limitados no handler, não em cgroup do LibreOffice: um processo filho que ignore SIGKILL do `subprocess` ainda escaparia. `mem_limit`/`pids_limit` são a rede de segurança, não prova de contenção. |
 | — | Compose usa `http://minio:9000` também nas URLs assinadas: risco de host inacessível ao browser, inferido do código; não validado por E2E nesta revisão. |
 | — | Suíte global medida em 22/09 com `-race`: PASS após arquivamento da spec antiga e migração das quatro asserções compatíveis. O arquivo original permanece recuperável pelo histórico do git (`internal/domain/job/service/job_test.go`); não foi duplicado em docs. |
