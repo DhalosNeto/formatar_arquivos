@@ -1,5 +1,9 @@
 # Retomada
 
+## Checkpoint 13/12/2026 — `abnt-14724/v2.yaml` criado
+
+Perfil v2 = v1 + espaço simples em citação, referência, legenda e nota (§5.2). Sem código de produção e sem migrar o CDM (decisão do usuário). Medido em 13/12: `gofmt` limpo, `go test ./internal/infra/ruleset ./internal/domain/...` ok, `rulesetctl validar` em container: 2 rulesets validados. **Não semeado em banco.** Débitos: TOCTOU da guarda de reenfileiramento; referência/legenda só após confirmação do dono.
+
 ## Checkpoint 12/12/2026 — `f3-reenfileiramento-com-dono` CONCLUIDO, na main
 
 C1-C7 implementados pelo codador; contrato-api.md atualizado. Medido em 12/12, dir `backend`, sem -race: build/vet/gofmt limpos (excluindo cmd/rulesetctl e internal/arquitetura, so testes) e `go test ./... -count=1 -shuffle=on` sem FAIL exceto cmd/rulesetctl (debito Windows preexistente). `go vet -tags=integration ./internal/data/...` ok. Validador e seguranca APROVAM o delta (seguranca: um MEDIO de TOCTOU residual na guarda, registrado em pendencias da spec). **V7 passou** em 12/12 (Docker Desktop, SVM ligado na BIOS): integracao postgres ok, A1-A3 PASS. **-race passou** em 12/12 em container golang:1.26 (unitarios: 35 pacotes ok; integracao postgres: 119 PASS). Na maquina Windows, rodar -race assim: `docker run --rm -v <repo>:/src:ro -w /src/backend golang:1.26 go test ./... -race`; integracao pede `--network host` e o socket do Docker. -race nao detecta o TOCTOU de banco da guarda (pendencia da spec). Proximo: o `v2.yaml` (migracao do CDM) fica desbloqueado pela reanalise.
