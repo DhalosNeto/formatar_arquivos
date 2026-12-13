@@ -23,13 +23,16 @@ type DocumentoResposta struct {
 // documento, com a validade da assinatura.
 type PreviewResposta struct {
 	URL      string    `json:"url"`
+	URLPDF   string    `json:"url_pdf,omitempty"`
 	ExpiraEm time.Time `json:"expira_em"`
 }
 
-// FormatadoResposta é a URL pré-assinada de download do DOCX formatado, com a
-// validade da assinatura. Mesma forma de PreviewResposta: não carrega chave de
-// storage, slug, versão nem id de job.
+// FormatadoResposta são as URLs pré-assinadas de download do DOCX formatado e
+// do seu PDF (ausente em formatação anterior ao PDF), com a validade comum.
+// Mesma forma de PreviewResposta: não carrega chave de storage, slug, versão
+// nem id de job.
 type FormatadoResposta struct {
 	URL      string    `json:"url"`
+	URLPDF   string    `json:"url_pdf,omitempty"`
 	ExpiraEm time.Time `json:"expira_em"`
 }
