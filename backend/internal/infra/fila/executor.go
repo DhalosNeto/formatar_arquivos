@@ -65,7 +65,7 @@ type resultadoFormatar struct {
 const (
 	msgRulesetObrigatorio   = "job de formatação exige um ruleset"
 	msgFormatoNaoFormatavel = "só documento docx pode ser formatado"
-	msgStatusNaoFormatav    = "documento precisa estar analisado ou formatado para ser formatado"
+	msgStatusNaoFormatav    = "documento não está em um estado que permita formatação"
 	msgCDMAusente           = "documento precisa ter cdm para ser formatado"
 	msgPerfilInativo        = "perfil de formatação fora de circulação"
 	msgCDMCorrompido        = "cdm do documento ilegível"
@@ -264,10 +264,9 @@ func (e *ExecutorDocumento) baixarOriginal(ctx context.Context, chave vo.ChaveSt
 // marcarFalha abaixo e leva o documento a falhou. É deliberado — a essa altura
 // o documento já está em formatando, e deixá-lo preso lá seria pior.
 //
-// AGRAVANTE a registrar: sair de falhou exige REANÁLISE. A entidade permitiria
-// falhou -> formatando (entity/status.go:48), mas
-// recusarPreCondicoesDeFormatacao só aceita analisado/formatado, então um blip
-// de storage custa ao usuário um ciclo de análise inteiro.
+// Sair de falhou NÃO exige reanálise: falhou -> formatando é transição válida
+// (entity/status.go:48) e recusarPreCondicoesDeFormatacao aceita falhou com CDM
+// (o último CDM válido é preservado), então o dono reenfileira o job.
 func (e *ExecutorDocumento) formatar(ctx context.Context, job entity.Job) (json.RawMessage, error) {
 	documento, err := e.documentos.ObterPorIDInterno(ctx, job.DocumentoID)
 	if err != nil {
@@ -318,8 +317,9 @@ func (e *ExecutorDocumento) formatar(ctx context.Context, job entity.Job) (json.
 }
 
 // recusarPreCondicoesDeFormatacao é o passo (2): recusa SEM transitar o
-// documento. Aceitar StatusFormatado é deliberado — transicoesValidas o
-// permite, e exigir só analisado obrigaria reanálise para trocar de perfil.
+// documento. Aceitar StatusFormatado é deliberado (trocar de perfil sem
+// reanálise); aceitar StatusFalhou também, desde que haja CDM (o termo
+// len(CDM)==0 abaixo recusa a falha ocorrida na análise).
 //
 // A guarda de RulesetID nil é defesa em profundidade e NÃO é alcançável em
 // produção, porque o CHECK jobs_ruleset_obrigatorio_para_formatar já a impede.
@@ -333,7 +333,7 @@ func recusarPreCondicoesDeFormatacao(job entity.Job, documento documentoentity.D
 	if documento.Formato != vo.FormatoDocx {
 		return errors.NovoErroValidacao("formato", msgFormatoNaoFormatavel)
 	}
-	if documento.Status != documentoentity.StatusAnalisado && documento.Status != documentoentity.StatusFormatado {
+	if documento.Status != documentoentity.StatusAnalisado && documento.Status != documentoentity.StatusFormatado && documento.Status != documentoentity.StatusFalhou {
 		return errors.NovoErroConflito(msgStatusNaoFormatav)
 	}
 	if len(documento.CDM) == 0 {

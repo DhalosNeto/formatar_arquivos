@@ -96,6 +96,11 @@ func (g *Gerenciador) JobsReivindicacao() contracts.ReivindicacaoJobRepo {
 	return NovoRepositorioJob(g.pool)
 }
 
+// JobsReenfileiramento devolve a porta de reenfileiramento pelo dono do job.
+func (g *Gerenciador) JobsReenfileiramento() contracts.ReenfileiramentoJobRepo {
+	return NovoRepositorioJob(g.pool)
+}
+
 // Fechar encerra o pool de conexões.
 func (g *Gerenciador) Fechar() { g.pool.Close() }
 

@@ -18,6 +18,7 @@ import (
 	documentoservice "github.com/daniel-halos/formatador/internal/domain/documento/service"
 	"github.com/daniel-halos/formatador/internal/domain/job/consulta"
 	"github.com/daniel-halos/formatador/internal/domain/job/criacao"
+	"github.com/daniel-halos/formatador/internal/domain/job/reenfileiramento"
 	"github.com/daniel-halos/formatador/internal/infra/config"
 	"github.com/daniel-halos/formatador/internal/infra/log"
 	"github.com/daniel-halos/formatador/internal/infra/pdfconv"
@@ -153,16 +154,21 @@ func montarDependencias(
 		return root.Dependencias{}, err
 	}
 
-	servicoAnalise, err := webservices.NovoServicoAnalise(servicoDominio, servicoCriacaoJob)
-	if err != nil {
-		return root.Dependencias{}, err
-	}
-
 	servicoConsultaJob, err := consulta.NovoServico(gerenciador.JobsConsulta(), servicoDominio)
 	if err != nil {
 		return root.Dependencias{}, err
 	}
-	servicoJobs, err := webservices.NovoServicoJob(servicoConsultaJob)
+
+	servicoAnalise, err := webservices.NovoServicoAnalise(servicoDominio, servicoCriacaoJob, servicoConsultaJob)
+	if err != nil {
+		return root.Dependencias{}, err
+	}
+
+	servicoReenfileiramento, err := reenfileiramento.NovoServico(gerenciador.JobsReenfileiramento(), servicoConsultaJob)
+	if err != nil {
+		return root.Dependencias{}, err
+	}
+	servicoJobs, err := webservices.NovoServicoJob(servicoConsultaJob, servicoReenfileiramento)
 	if err != nil {
 		return root.Dependencias{}, err
 	}

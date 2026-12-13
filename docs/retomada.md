@@ -1,5 +1,11 @@
 # Retomada
 
+## Checkpoint 12/12/2026 — `f3-reenfileiramento-com-dono` IMPLEMENTADO, commitado na branch f3-reenfileiramento (nao empurrado)
+
+C1-C7 implementados pelo codador; contrato-api.md atualizado. Medido em 12/12, dir `backend`, sem -race: build/vet/gofmt limpos (excluindo cmd/rulesetctl e internal/arquitetura, so testes) e `go test ./... -count=1 -shuffle=on` sem FAIL exceto cmd/rulesetctl (debito Windows preexistente). `go vet -tags=integration ./internal/data/...` ok. Validador e seguranca APROVAM o delta (seguranca: um MEDIO de TOCTOU residual na guarda, registrado em pendencias da spec). **V7 passou** em 12/12 (Docker Desktop, SVM ligado na BIOS): integracao postgres ok, A1-A3 PASS. **-race passou** em 12/12 em container golang:1.26 (unitarios: 35 pacotes ok; integracao postgres: 119 PASS). Na maquina Windows, rodar -race assim: `docker run --rm -v <repo>:/src:ro -w /src/backend golang:1.26 go test ./... -race`; integracao pede `--network host` e o socket do Docker. -race nao detecta o TOCTOU de banco da guarda (pendencia da spec). Proximo: merge na main e push; entao o `v2.yaml` (migracao do CDM) fica desbloqueado pela reanalise.
+
+---
+
 Atualizado em 24/10/2026 (sessão de ambiente; o recorte é de 17/10).
 Recorte `f3-mutadores-por-papel` **CONCLUÍDO**.
 A máquina das exceções de espaçamento simples da §5.2 existe; **nenhum perfil a

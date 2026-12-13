@@ -297,8 +297,11 @@ func TestFormatarPerfilDiferenteCriaJobDiferente(t *testing.T) {
 // *errors.ErroConflito. Sem esta guarda o job é criado, o worker o recusa, e
 // A1/A16 garantem que o par fica trancado para sempre.
 //
-// O termo do CDM NÃO é testado aqui de propósito (C1): `analisado` implica CDM
-// não vazio, e duplicar o termo convidaria alguém a "consertar" a assimetria.
+// ATUALIZADO no recorte f3-reenfileiramento-com-dono (C4, A14/A15/A16): o caso
+// "status falhou" não é mais conflito incondicional, e saiu desta tabela
+// (hoje documento falhou COM CDM é aceito: TestFormatarAceitaFalhouComCDM). O
+// conjunto recusado por STATUS é exatamente recebido, analisando e formatando;
+// o termo do CDM tem a sua tabela abaixo.
 func TestFormatarRecusaPreCondicaoDoDocumento(t *testing.T) {
 	t.Parallel()
 	casos := []struct {
@@ -311,7 +314,6 @@ func TestFormatarRecusaPreCondicaoDoDocumento(t *testing.T) {
 		{nome: "status recebido", status: entity.StatusRecebido, classe: "conflito"},
 		{nome: "status analisando", status: entity.StatusAnalisando, classe: "conflito"},
 		{nome: "status formatando", status: entity.StatusFormatando, classe: "conflito"},
-		{nome: "status falhou", status: entity.StatusFalhou, classe: "conflito"},
 		{nome: "formato nao docx", naoDoc: true, classe: "validacao", campo: "formato"},
 	}
 	for _, caso := range casos {
@@ -345,6 +347,71 @@ func TestFormatarRecusaPreCondicaoDoDocumento(t *testing.T) {
 			}
 			assert.Zero(t, pilha.jobs.chamadas, "nenhum job pode ser criado quando a pré-condição reprova")
 			assert.Empty(t, pilha.jobs.porChave)
+		})
+	}
+}
+
+// A14: falhou COM CDM é aceito, 202 e job de formatacao criado.
+func TestFormatarAceitaFalhouComCDM(t *testing.T) {
+	t.Parallel()
+	pilha := novaPilhaFormatacao(t)
+	dono := donoDeTeste(t)
+	documento := documentoFormatavelDeTeste(t, dono)
+	documento.Status = entity.StatusFalhou
+	pilha.plantar(documento)
+
+	resposta, err := pilha.servico.Formatar(context.Background(), dono, documento.ID, uuid.New())
+
+	require.NoError(t, err)
+	assert.Equal(t, jobentity.TipoFormatar.String(), resposta.Tipo)
+	assert.Equal(t, jobentity.StatusPendente.String(), resposta.Status)
+	assert.Len(t, pilha.jobs.porChave, 1)
+}
+
+// A15: o termo len(CDM)==0 do lado WEB. falhou sem CDM (falha na análise) é
+// conflito com mensagem fixa e NENHUM job. A mensagem difere da de status
+// (termo próprio) e não cita id nem nome.
+func TestFormatarRecusaFalhouSemCDM(t *testing.T) {
+	t.Parallel()
+	pilha := novaPilhaFormatacao(t)
+	dono := donoDeTeste(t)
+	semCDM := documentoFormatavelDeTeste(t, dono)
+	semCDM.Status, semCDM.CDM = entity.StatusFalhou, nil
+	recebido := documentoFormatavelDeTeste(t, dono)
+	recebido.Status = entity.StatusRecebido
+	pilha.plantar(semCDM, recebido)
+
+	_, err := pilha.servico.Formatar(context.Background(), dono, semCDM.ID, uuid.New())
+	exigirConflito(t, err)
+	assert.Zero(t, pilha.jobs.chamadas, "nenhum job é criado")
+	assert.Empty(t, pilha.jobs.porChave)
+	assert.NotEmpty(t, err.Error())
+	assert.NotContains(t, err.Error(), semCDM.ID.String())
+	assert.NotContains(t, err.Error(), semCDM.NomeOriginal)
+
+	_, erroStatus := pilha.servico.Formatar(context.Background(), dono, recebido.ID, uuid.New())
+	exigirConflito(t, erroStatus)
+	assert.NotEqual(t, erroStatus.Error(), err.Error(), "CDM ausente tem mensagem fixa própria")
+}
+
+// A32: um caso por termo do conjunto aceito, ambos com CDM não vazio.
+func TestFormatarAceitaAnalisadoEFormatadoComCDM(t *testing.T) {
+	t.Parallel()
+	for _, status := range []entity.Status{entity.StatusAnalisado, entity.StatusFormatado, entity.StatusFalhou} {
+		t.Run(string(status), func(t *testing.T) {
+			t.Parallel()
+			pilha := novaPilhaFormatacao(t)
+			dono := donoDeTeste(t)
+			documento := documentoFormatavelDeTeste(t, dono)
+			documento.Status = status
+			require.NotEmpty(t, documento.CDM, "pré-condição: CDM não vazio")
+			pilha.plantar(documento)
+
+			resposta, err := pilha.servico.Formatar(context.Background(), dono, documento.ID, uuid.New())
+
+			require.NoError(t, err)
+			assert.Equal(t, jobentity.StatusPendente.String(), resposta.Status)
+			assert.Len(t, pilha.jobs.porChave, 1)
 		})
 	}
 }

@@ -144,11 +144,11 @@
   "contratos": [
     {
       "id": "C1",
-      "descricao": "PORTA NOVA (assinatura proposta, nao existe hoje) em backend/internal/domain/job/repository/reenfileiramento.go: type ReenfileiramentoJobRepo interface { SalvarDoDono(ctx context.Context, solicitante vo.Dono, job entity.Job, statusAtual entity.StatusJob) error }. Porta segregada pelo idioma das quatro existentes (consulta.go, criacao.go, execucao.go, reivindicacao.go). Diferenca declarada em relacao a ExecucaoJobRepo.Salvar: aquela e a porta do WORKER, sem dono; esta exige o filtro de dono por EXISTS em documentos (usuario_id OR sessao_id, via vo.Dono.ParaColunas) no MESMO comando do compare-and-set sobre status. Grava status, erro, progresso, iniciado_em e finalizado_em apenas se a linha for do solicitante E o status no banco ainda for statusAtual; tentativas NAO e zerado. Zero linhas afetadas e CONFLITO (errors.NovoErroConflito), nunca sucesso silencioso - mesma regra de ExecucaoJobRepo.Salvar."
+      "descricao": "PORTA NOVA (assinatura proposta, nao existe hoje) em backend/internal/domain/job/repository/reenfileiramento.go: type ReenfileiramentoJobRepo interface { SalvarDoDono(ctx context.Context, solicitante vo.Dono, job entity.Job, statusAtual entity.StatusJob) error }. Porta segregada pelo idioma das quatro existentes (consulta.go, criacao.go, execucao.go, reivindicacao.go). Diferenca declarada em relacao a ExecucaoJobRepo.Salvar: aquela e a porta do WORKER, sem dono; esta exige o filtro de dono por EXISTS em documentos (usuario_id OR sessao_id, via vo.Dono.ParaColunas) no MESMO comando do compare-and-set sobre status. Grava status, erro, resultado, progresso, iniciado_em e finalizado_em apenas se a linha for do solicitante E o status no banco ainda for statusAtual; tentativas NAO e zerado. Zero linhas afetadas e CONFLITO (errors.NovoErroConflito), nunca sucesso silencioso - mesma regra de ExecucaoJobRepo.Salvar."
     },
     {
       "id": "C2",
-      "descricao": "SERVICO DE DOMINIO NOVO (assinatura proposta) em backend/internal/domain/job/reenfileiramento/servico.go: NovoServico(jobs repository.ReenfileiramentoJobRepo, consultas *consulta.Servico) (*Servico, error), com ErroArgumentoNulo por dependencia nil (idioma de criacao/consulta), e func (s *Servico) Reenfileirar(ctx context.Context, solicitante vo.Dono, id uuid.UUID) (entity.Job, error). Fluxo: consulta.Servico.Obter (leitura escopada ao dono; job inexistente e job de terceiro devolvem o MESMO ErroNaoEncontrado) -> captura statusAnterior ANTES de qualquer mutacao -> Job.Reenfileirar (entity/job.go:165, JA EXISTE e ja zera erro, resultado, progresso e timestamps; falhou para pendente ja e permitido em entity/status.go:40, e concluido/executando caem no conflito de validarTransicao) -> SalvarDoDono(ctx, solicitante, job, statusAnterior). NAO filtra por TipoJob: falhou para analisando e falhou para formatando sao ambos validos em documento/entity/status.go:48. Erros: ErroValidacao em dono/id (herdado de validarConsulta), ErroNaoEncontrado, ErroConflito."
+      "descricao": "SERVICO DE DOMINIO NOVO (assinatura proposta) em backend/internal/domain/job/reenfileiramento/servico.go: NovoServico(jobs repository.ReenfileiramentoJobRepo, consultas *consulta.Servico) (*Servico, error), com ErroArgumentoNulo por dependencia nil (idioma de criacao/consulta), e func (s *Servico) Reenfileirar(ctx context.Context, solicitante vo.Dono, id uuid.UUID) (entity.Job, error). Fluxo: consulta.Servico.Obter (leitura escopada ao dono; job inexistente e job de terceiro devolvem o MESMO ErroNaoEncontrado) -> captura statusAnterior ANTES de qualquer mutacao -> Job.Reenfileirar (entity/job.go:165, JA EXISTE e ja zera erro, resultado, progresso e timestamps; falhou para pendente ja e permitido em entity/status.go:40, e concluido/executando caem no conflito de validarTransicao) -> GUARDA DE CONCORRENCIA (pre-auditoria validador+seguranca, bloqueante): consultas.ListarDoDocumento(ctx, solicitante, documentoDoJob) e conflito se existir OUTRO job do MESMO Tipo que esteja nao terminal (pendente ou executando) OU tenha sido criado DEPOIS deste; so o job mais recente de cada tipo e reenfileiravel. Motivo: falhou e terminal e entra na contagem de geracao de C5, entao reenfileirar um analisar antigo (a) cria dois analisar ativos no mesmo documento e (b) faz a geracao regredir, de modo que o POST de analise devolveria um job antigo em vez de criar um novo, contradizendo C6(b). A guarda vale para os dois tipos e usa a leitura escopada ao dono; nao ha porta nova -> SalvarDoDono(ctx, solicitante, job, statusAnterior). NAO filtra por TipoJob entre tipos: falhou para analisando e falhou para formatando sao ambos validos em documento/entity/status.go:48. Erros: ErroValidacao em dono/id (herdado de validarConsulta), ErroNaoEncontrado, ErroConflito."
     },
     {
       "id": "C3",
@@ -156,15 +156,15 @@
     },
     {
       "id": "C4",
-      "descricao": "PRE-CONDICAO DE FORMATACAO, ESPELHO NOS DOIS LADOS: fila.recusarPreCondicoesDeFormatacao (infra/fila/executor.go:327-343) e webservices.recusarPreCondicaoDeFormatacao (webservices/formatacao.go:109-117) passam a aceitar documentoentity.StatusFalhou alem de analisado/formatado, e o lado WEB ganha o termo que hoje nao tem: len(documento.CDM) == 0 e conflito. O termo e obrigatorio porque a justificativa escrita no comentario de formatacao.go:107 (analisado so e alcancavel com CDM nao vazio) NAO vale para falhou: documento que falhou na ANALISE esta em falhou com CDM vazio. documento/entity/status.go:48 ja permite falhou para formatando, e o CDM e preservado (so DefinirCDM escreve a coluna, postgres/documento.go:155), entao formatar a partir de falhou usa o ultimo CDM valido. As duas mensagens fixas (msgStatusNaoFormatav e mensagemStatusNaoFormatavel) sao atualizadas em conjunto e continuam sem citar id, nome ou conteudo. O conjunto recusado passa a ser exatamente recebido, analisando e formatando."
+      "descricao": "PRE-CONDICAO DE FORMATACAO, ESPELHO NOS DOIS LADOS: fila.recusarPreCondicoesDeFormatacao (infra/fila/executor.go:327-343) e webservices.recusarPreCondicaoDeFormatacao (webservices/formatacao.go:109-117) passam a aceitar documentoentity.StatusFalhou alem de analisado/formatado, e o lado WEB ganha o termo que hoje nao tem: len(documento.CDM) == 0 e conflito. O termo e obrigatorio porque a justificativa escrita no comentario de formatacao.go:107 (analisado so e alcancavel com CDM nao vazio) NAO vale para falhou: documento que falhou na ANALISE esta em falhou com CDM vazio. documento/entity/status.go:48 ja permite falhou para formatando, e o CDM e preservado (so DefinirCDM escreve a coluna, postgres/documento.go:155), entao formatar a partir de falhou usa o ultimo CDM valido. A mensagem fixa de CDM ausente do lado web nao tem constante nomeada (mensagemSemEstrutura tem outro texto): definir uma nova. Os comentarios que ficam obsoletos entram no delta (executor.go:267-270 e formatacao.go:107). As duas mensagens fixas (msgStatusNaoFormatav e mensagemStatusNaoFormatavel) sao atualizadas em conjunto e continuam sem citar id, nome ou conteudo. O conjunto recusado passa a ser exatamente recebido, analisando e formatando."
     },
     {
       "id": "C5",
-      "descricao": "GERACAO NA CHAVE DE IDEMPOTENCIA DE ANALISE (metade B), sem migration e sem porta nova. ServicoAnalise ganha consultas *consulta.Servico e NovoServicoAnalise(documentos, jobs, consultas) - assinatura ALTERADA, chamadores em cmd/api/main.go:156 e rotas/root/webrotas/documentos/analise_test.go:73. Em Analisar: jobs := consultas.ListarDoDocumento(ctx, dono, documentoID) (consulta/servico.go:54, JA escopada ao dono e ja consumida assim por ServicoFormatacao.URLFormatado) -> geracao := numero de jobs com Tipo == jobentity.TipoAnalisar E Status.Terminal() (concluido, falhou ou cancelado) -> chave := uuid.NewSHA1(espacoIdempotenciaAnalise, []byte(analisar: + documentoID.String() + : + strconv.Itoa(geracao))). Nenhuma coluna nova. A terminalidade de concluido em StatusJob.PodeTransitarPara fica INTACTA (decisao do usuario): reanalise e job NOVO, nunca transicao de volta. Consequencia observavel: enquanto a analise nao e terminal a chave nao muda e o POST repetido devolve o mesmo job; depois que ela termina, o POST cria job novo e a reanalise regrava o cdm_jsonb pelas regras vigentes. CONTINUIDADE DE DEPLOY (decisao do principal em 24/10, substitui a mitigacao operacional): a geracao 0 NAO leva sufixo e reproduz byte a byte a chave de hoje, uuid.NewSHA1(espacoIdempotenciaAnalise, []byte(\"analisar:\"+documentoID.String())); o sufixo \":\"+strconv.Itoa(geracao) entra somente quando geracao > 0. Sem isso, documento com job analisar pendente ou executando no momento do deploy receberia chave diferente no proximo POST e ganharia um SEGUNDO job de analise concorrente. A assimetria e deliberada e precisa de comentario no codigo: trocar por sufixo incondicional nao quebra nenhum teste de geracao >= 1, so reabre a janela de deploy."
+      "descricao": "GERACAO NA CHAVE DE IDEMPOTENCIA DE ANALISE (metade B), sem migration e sem porta nova. ServicoAnalise ganha consultas *consulta.Servico e NovoServicoAnalise(documentos, jobs, consultas) - assinatura ALTERADA, chamadores em cmd/api/main.go:156 e rotas/root/webrotas/documentos/analise_test.go:73. Em Analisar: jobs := consultas.ListarDoDocumento(ctx, dono, documentoID) (consulta/servico.go:54, JA escopada ao dono e ja consumida assim por ServicoFormatacao.URLFormatado) -> geracao := numero de jobs com Tipo == jobentity.TipoAnalisar E Status.Terminal() (concluido, falhou ou cancelado) -> chave := uuid.NewSHA1(espacoIdempotenciaAnalise, []byte(analisar: + documentoID.String() + : + strconv.Itoa(geracao))). Nenhuma coluna nova. A terminalidade de concluido em StatusJob.PodeTransitarPara fica INTACTA (decisao do usuario): reanalise e job NOVO, nunca transicao de volta. Consequencia observavel: enquanto a analise nao e terminal a chave nao muda e o POST repetido devolve o mesmo job; depois que ela termina, o POST cria job novo e a reanalise regrava o cdm_jsonb pelas regras vigentes. OBSERVABILIDADE NOS TESTES (pre-auditoria): chaveIdempotenciaAnalise e espacoIdempotenciaAnalise nao sao exportados e analise_test.go e package webservices_test; a chave se observa pela chave capturada no fake de CriacaoJobRepo (jobsRepoMemoria), nao por chamada direta. INVARIANTE DE ATOMICIDADE: contagem e criacao nao sao atomicas, dois POSTs concorrentes leem a mesma geracao e geram a mesma chave, e o ON CONFLICT (documento_id, chave) de postgres/job.go torna isso idempotente; registrar em comentario no codigo. CONTINUIDADE DE DEPLOY (decisao do principal em 24/10, substitui a mitigacao operacional): a geracao 0 NAO leva sufixo e reproduz byte a byte a chave de hoje, uuid.NewSHA1(espacoIdempotenciaAnalise, []byte(\"analisar:\"+documentoID.String())); o sufixo \":\"+strconv.Itoa(geracao) entra somente quando geracao > 0. Sem isso, documento com job analisar pendente ou executando no momento do deploy receberia chave diferente no proximo POST e ganharia um SEGUNDO job de analise concorrente. A assimetria e deliberada e precisa de comentario no codigo: trocar por sufixo incondicional nao quebra nenhum teste de geracao >= 1, so reabre a janela de deploy."
     },
     {
       "id": "C6",
-      "descricao": "CONTRATO PUBLICO (docs/contrato-api.md): (a) declarar POST /v1/jobs/{id}/reenfileirar - 202 com o job em pendente, 400 para id invalido, 404 para ausencia de sessao, job inexistente ou job de terceiro, 409 para job que nao esta em falhou; (b) QUALIFICAR a promessa de contrato-api.md:165 (chamar duas vezes devolve o MESMO job), hoje incondicional: passa a valer somente enquanto o job de analise nao e terminal - depois de concluida, falhada ou cancelada, um POST novo cria job novo e reanalisa; (c) corrigir o limite 3 da secao de formatar (nao existe rota de cancelamento nem de nova tentativa / aquele documento nao formata mais com aquele perfil), que deixa de ser verdade; (d) registrar que falhou passa a ser status aceito por POST .../formatar quando ha CDM, e que o 409 cobre recebido, analisando, formatando ou ausencia de CDM."
+      "descricao": "CONTRATO PUBLICO (docs/contrato-api.md): (a) declarar POST /v1/jobs/{id}/reenfileirar - 202 com o job em pendente, 400 para id invalido, 404 para ausencia de sessao, job inexistente ou job de terceiro, 409 para job que nao esta em falhou; (b) QUALIFICAR a promessa de contrato-api.md:176 (chamar duas vezes devolve o MESMO job), hoje incondicional: passa a valer somente enquanto o job de analise nao e terminal - depois de concluida, falhada ou cancelada, um POST novo cria job novo e reanalisa; (c) corrigir o limite 3 da secao de formatar (contrato-api.md:222-227) (nao existe rota de cancelamento nem de nova tentativa / aquele documento nao formata mais com aquele perfil), que deixa de ser verdade; (e) registrar que o 202 de reenfileirar NAO garante execucao: o documento segue em falhou enquanto o job esta pendente e o worker ainda pode recusar (documento analisando/formatando ou CDM vazio); (f) 409 tambem quando existe outro job do mesmo tipo ativo ou mais recente; (d) registrar que falhou passa a ser status aceito por POST .../formatar quando ha CDM, e que o 409 cobre recebido, analisando, formatando ou ausencia de CDM."
     },
     {
       "id": "C7",
@@ -175,8 +175,8 @@
     {
       "id": "A1",
       "contrato": "C1",
-      "cenario": "Job de formatacao em falhou de um documento do solicitante; SalvarDoDono com statusAtual=falhou e o job ja mutado por Job.Reenfileirar.",
-      "esperado": "Uma linha afetada; releitura mostra status=pendente, erro vazio, progresso 0, iniciado_em e finalizado_em nulos e tentativas PRESERVADO (nao zerado).",
+      "cenario": "Job de formatacao em falhou com tentativas >= 1 no seed (com 0 o mutante SET tentativas=0 passaria) e com resultado nao vazio de um documento do solicitante; SalvarDoDono com statusAtual=falhou e o job ja mutado por Job.Reenfileirar.",
+      "esperado": "Uma linha afetada; releitura mostra status=pendente, erro vazio, progresso 0, iniciado_em e finalizado_em nulos e tentativas PRESERVADO (nao zerado) e resultado limpo, igual ao job mutado.",
       "verificacao": "V7"
     },
     {
@@ -218,7 +218,7 @@
       "id": "A7",
       "contrato": "C2",
       "cenario": "Job inexistente, e job existente de outro dono (dois casos).",
-      "esperado": "Nos dois, o MESMO ErroNaoEncontrado de recurso job e zero chamadas ao repositorio. BLINDAGEM contra o mutante ler por ExecucaoJobRepo.ObterPorIDInterno em vez de consulta.Servico.Obter, que removeria o filtro de dono da leitura.",
+      "esperado": "Nos dois, o MESMO ErroNaoEncontrado de recurso job e zero chamadas ao repositorio. A prova real e o fake de ConsultaJobRepo filtrando por dono (o mutante ObterPorIDInterno e inalcancavel por construcao, pois NovoServico nao recebe essa porta) mais A2 em V7.",
       "verificacao": "V1"
     },
     {
@@ -239,7 +239,7 @@
       "id": "A10",
       "contrato": "C2",
       "cenario": "Job de tipo analisar em falhou.",
-      "esperado": "Tambem e reenfileirado: o job volta a pendente. BLINDAGEM contra o mutante acrescentar filtro Tipo == TipoFormatar, que responderia conflito e deixaria a analise falhada irrecuperavel por esta rota.",
+      "esperado": "Tambem e reenfileirado quando e o job analisar mais recente do documento: volta a pendente. BLINDAGEM contra o mutante acrescentar filtro Tipo == TipoFormatar, que responderia conflito e deixaria a analise falhada irrecuperavel por esta rota.",
       "verificacao": "V1"
     },
     {
@@ -260,7 +260,7 @@
       "id": "A13",
       "contrato": "C3",
       "cenario": "id de rota nao-uuid; e job concluido do dono (dois casos).",
-      "esperado": "400 com mensagem fixa de id invalido; e 409 sem eco de id ou conteudo.",
+      "esperado": "400 com mensagem fixa de id invalido; e 409 sem eco de id, do campo Erro do job ou de conteudo; vale tambem para A5/A6.",
       "verificacao": "V3"
     },
     {
@@ -336,7 +336,7 @@
     {
       "id": "A24",
       "contrato": "C5",
-      "cenario": "Derivacao pura da chave: mesma dupla (documentoID, geracao) chamada duas vezes; e geracoes 0 e 1 para o mesmo documento.",
+      "cenario": "Derivacao da chave observada pela chave capturada no fake de CriacaoJobRepo (nao ha funcao exportada): mesma dupla (documentoID, geracao) chamada duas vezes; e geracoes 0 e 1 para o mesmo documento.",
       "esperado": "Chave identica no primeiro caso e chaves diferentes no segundo. BLINDAGEM contra o mutante usar uuid.New() ou incluir time.Now(), que destruiria a idempotencia dentro da mesma geracao.",
       "verificacao": "V2"
     },
@@ -378,9 +378,30 @@
     {
       "id": "A30",
       "contrato": "C5",
-      "cenario": "Chave derivada com geracao 0, comparada com a chave que analise.go:69 produz hoje para o mesmo documentoID.",
+      "cenario": "Chave capturada no fake com geracao 0, comparada com um GOLDEN: UUID literal calculado a partir do namespace literal e de \"analisar:\"+documentoID, escrito no teste, nao recalculado pela mesma funcao para o mesmo documentoID.",
       "esperado": "Identicas. BLINDAGEM contra o mutante aplicar o sufixo :0 incondicionalmente, que nao falha em nenhum caso de geracao >= 1 e reabre a janela de deploy: job analisar em voo passaria a nao casar com a chave nova e um segundo job concorrente seria criado para o mesmo documento.",
       "verificacao": "V2"
+    },
+    {
+      "id": "A31",
+      "contrato": "C2",
+      "cenario": "Guarda de concorrencia, um caso por termo: (i) analisar em falhou e existe OUTRO analisar pendente; (ii) idem com o outro executando; (iii) analisar em falhou e existe analisar MAIS RECENTE ja concluido; (iv) formatar em falhou e outro formatar pendente; (v) o job em falhou e o mais recente do seu tipo e o unico, com um job de OUTRO tipo ativo no documento.",
+      "esperado": "(i) a (iv): ErroConflito e zero chamadas a SalvarDoDono. (v): reenfileira normalmente. BLINDAGEM contra o mutante omitir a guarda (dois analisar ativos), contra checar so pendente sem executando, contra checar so nao terminal sem o termo mais recente (caso iii, que regride a geracao) e contra ignorar Tipo (caso v).",
+      "verificacao": "V1"
+    },
+    {
+      "id": "A32",
+      "contrato": "C4",
+      "cenario": "Aceitacao nos dois espelhos (webservices Formatar e Executor) com documento em analisado e em formatado, ambos com CDM nao vazio.",
+      "esperado": "Aceita nos quatro casos (202 / segue sem recusa). BLINDAGEM contra o mutante que troca o conjunto aceito e deixa passar so falhou (regra 12: cada termo do OR com caso proprio).",
+      "verificacao": "V2"
+    },
+    {
+      "id": "A33",
+      "contrato": "C2",
+      "cenario": "Reenfileirar de job analisar em falhou do dono, com documento em falhou, e o fake de repositorio devolvendo conflito (CAS perdido).",
+      "esperado": "ErroConflito propagado sem mascarar como sucesso e sem alterar o job devolvido ao chamador.",
+      "verificacao": "V1"
     }
   ],
   "verificacoes": [
@@ -389,71 +410,74 @@
       "comando": "go test ./internal/domain/job/... -count=1 -shuffle=on",
       "diretorio": "backend",
       "responsavel": "testador",
-      "estado": "nao_executada",
-      "evidencia": ""
+      "estado": "passou",
+      "evidencia": "12/12/2026: ok, coberto pela suite global (go test ./... -count=1 -shuffle=on), sem -race"
     },
     {
       "id": "V2",
       "comando": "go test ./internal/application/web/webservices/... -count=1 -shuffle=on",
       "diretorio": "backend",
       "responsavel": "testador",
-      "estado": "nao_executada",
-      "evidencia": ""
+      "estado": "passou",
+      "evidencia": "12/12/2026: idem V1"
     },
     {
       "id": "V3",
       "comando": "go test ./internal/rotas/... -count=1 -shuffle=on",
       "diretorio": "backend",
       "responsavel": "testador",
-      "estado": "nao_executada",
-      "evidencia": ""
+      "estado": "passou",
+      "evidencia": "12/12/2026: idem V1"
     },
     {
       "id": "V4",
       "comando": "go test ./internal/infra/fila/... -count=1 -shuffle=on",
       "diretorio": "backend",
       "responsavel": "testador",
-      "estado": "nao_executada",
-      "evidencia": ""
+      "estado": "passou",
+      "evidencia": "12/12/2026: idem V1"
     },
     {
       "id": "V5",
       "comando": "go test $(go list ./... | grep -v cmd/rulesetctl) -count=1 -shuffle=on",
       "diretorio": "backend",
       "responsavel": "principal",
-      "estado": "nao_executada",
-      "evidencia": ""
+      "estado": "passou",
+      "evidencia": "12/12/2026: sem FAIL exceto cmd/rulesetctl (build falha no Windows, preexistente), sem -race; com -race em container golang:1.26 (12/12): go test ./... -race -count=1 -shuffle=on exit 0, 35 pacotes ok, inclui cmd/rulesetctl no Linux"
     },
     {
       "id": "V6",
       "comando": "go build $(go list ./... | grep -v cmd/rulesetctl) && go vet $(go list ./... | grep -v cmd/rulesetctl) && gofmt -l .",
       "diretorio": "backend",
       "responsavel": "principal",
-      "estado": "nao_executada",
-      "evidencia": ""
+      "estado": "passou",
+      "evidencia": "12/12/2026: build/vet exit 0 (excluindo cmd/rulesetctl e internal/arquitetura, so testes); gofmt -l . vazio"
     },
     {
       "id": "V7",
       "comando": "go test ./internal/data/postgres/... -tags=integration -count=1",
       "diretorio": "backend",
       "responsavel": "principal",
-      "estado": "nao_executada",
-      "evidencia": ""
+      "estado": "passou",
+      "evidencia": "12/12/2026: Docker 29.1.3 linux, go test ./internal/data/postgres/... -tags=integration -count=1 -v: ok 26.989s, exit 0; A1-A3 (TestSalvarDoDono*) e TestF3ReenfileirarJobHTTPComPostgres PASS; com -race em container (--network host): exit 0, 119 PASS"
     },
     {
       "id": "V8",
       "comando": "rg -n reenfileirar docs/contrato-api.md",
       "diretorio": ".",
       "responsavel": "principal",
-      "estado": "nao_executada",
-      "evidencia": ""
+      "estado": "passou",
+      "evidencia": "12/12/2026: reenfileirar presente em docs/contrato-api.md"
     }
   ],
   "pendencias": [
-    "V7 (integracao) nao e executavel na maquina Windows medida em 24/10: testcontainers exige Podman conforme backend/migrations/README.md:13-27. A1, A2 e A3, que sao as blindagens do filtro de dono e do compare-and-set, dependem SO de V7 - sem execucao real nao ha PASS.",
-    "Medicao com -race e inalcancavel nesta maquina (exige cgo, sem compilador C no PATH). V1 a V5 rodam sem -race, e o recorte cria um caminho de escrita concorrente novo (reenfileiramento do dono versus Reivindicar do worker): a ausencia dessa medicao e lacuna declarada, nao resolvida.",
     "Sem teto de reenfileiramento por dono nem backoff: o mesmo job pode ser reenfileirado indefinidamente e a fila e sequencial. Fica em F7 junto com teto de job por dono e deadline, conforme docs/estado-do-backend.md.",
     "Formatar a partir de falhou usa o ULTIMO CDM gravado (MarcarFalha nao limpa a coluna; so DefinirCDM a escreve, postgres/documento.go:155). E o que o codigo faz hoje e nenhum contrato declarava; exigir reanalise antes de reformatar documento que falhou seria mudanca de produto e volta ao principal.",
-    "Nenhuma rota nova de observabilidade: o dono precisa do id do job para reenfileirar, e a API publica nao lista jobs por documento. A ergonomia do frontend fica pendente."
+    "Nenhuma rota nova de observabilidade: o dono precisa do id do job para reenfileirar, e a API publica nao lista jobs por documento. A ergonomia do frontend fica pendente.",
+    "RISCO ACEITO (seguranca, MEDIO 2): formatar a partir de falhou usa o ultimo CDM gravado, que pode ser anterior a vedacao de Tabela. O recorte da a reanalise (metade B) como caminho de reparo, mas nao bloqueia formatar com CDM antigo; migracao/versao do CDM segue fora de escopo. Nenhum criterio fixa isso ainda: decidir com o usuario se um teste de caracterizacao entra.",
+    "AMPLIFICACAO NOVA (seguranca, BAIXO 1): cada POST /analisar depois de job terminal cria um job novo e roda ListarDoDocumento sem LIMIT; nao ha teto por dono nem por documento. Alem do reenfileiramento repetido, e o risco novo real do recorte; teto e rate limit seguem em F7.",
+    "Documento fica em falhou enquanto o job reenfileirado esta pendente; se MarcarFalha falhar (executor.go:216) o documento pode ficar em formatando com o job falhou e o reenfileiramento entra em loop. Limitacao declarada, nao tratada.",
+    "TOCTOU residual (seguranca MEDIO, validador sugestao): a guarda de C2 le os irmaos e depois grava; o CAS cobre so o status do proprio job. Um POST /analisar concorrente do mesmo dono entre a leitura e SalvarDoDono pode deixar dois analisar ativos. Autoinfligido, limitado ao dono. Correcao futura: NOT EXISTS dentro do UPDATE ou pg_advisory_xact_lock por documento.",
+    "Guarda por Tipo: formatar falhado com o perfil A fica bloqueado por formatar mais novo com o perfil B (segue a spec, documentado no contrato)."
   ]
 }
