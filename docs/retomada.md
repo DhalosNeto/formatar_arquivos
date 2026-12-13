@@ -1,5 +1,16 @@
 # Retomada
 
+## Checkpoint 13/12/2026 — numeração de página
+
+Branch `f3-numeracao-pagina`. `pagina.numeracao` (opcional) + `abnt-14724/v3.yaml`
+(2 cm do topo; 10 pt e escolha do perfil, a norma so pede menor). `ooxml/numeracao.go`
+cria o cabecalho se nenhuma secao tem cabecalho/rodape. Limite: numera desde a 1a
+pagina (CDM nao distingue pre-textuais). Medido: `go test ./internal/...` ok; DOCX
+criado no Word, formatado pelo compose e reaberto no Word sem reparo: margens
+3/2/3/2, cabecalho a 2 cm, campo PAGE a direita, numeros 1 e 2 vistos na tela.
+**Achado aberto:** `Ttulo1` (Word em portugues) nao e reconhecido como secao
+(`nivelDeSecao` so le `Heading`); titulo sem numero recebe formato de corpo.
+
 ## Checkpoint 13/12/2026 — propriedades fora de ordem
 
 Branch `f3-ordem-propriedades`. `infra/ooxml/ordem.go`: `AplicarPlano` reordena

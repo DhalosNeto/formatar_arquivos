@@ -25,6 +25,7 @@ const (
 type Documento struct {
 	arquivos           []*zip.File
 	partesSubstituidas map[string][]byte
+	partesNovas        map[string][]byte
 }
 
 // leitorRastreado envolve um io.ReaderAt e lembra o último erro de I/O
@@ -98,6 +99,16 @@ func (documento *Documento) Salvar(destino io.Writer) error {
 
 	for _, arquivo := range documento.arquivos {
 		if err := documento.gravarParte(escritor, arquivo); err != nil {
+			return errors.NovoErroAplicacao("não foi possível gravar pacote docx")
+		}
+	}
+
+	for _, nome := range documento.nomesNovos() {
+		parte, err := escritor.Create(nome)
+		if err == nil {
+			_, err = parte.Write(documento.partesNovas[nome])
+		}
+		if err != nil {
 			return errors.NovoErroAplicacao("não foi possível gravar pacote docx")
 		}
 	}

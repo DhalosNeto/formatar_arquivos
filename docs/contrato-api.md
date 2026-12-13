@@ -219,8 +219,9 @@ catálogo.
 
 #### Limites que você precisa conhecer antes de construir tela
 
-1. **Nenhum perfil cobre uma norma inteira.** O `abnt-14724` v2 aplica margens,
-   entrelinha e as exceções da §5.2; numeração de página, citações e
+1. **Nenhum perfil cobre uma norma inteira.** O `abnt-14724` v3 aplica margens,
+   entrelinha, as exceções da §5.2 e numeração de página (todas as páginas,
+   inclusive capa; documento com cabeçalho ou rodapé não é numerado); citações e
    referências ficam de fora. Nada aqui afirma conformidade.
 2. **202 não garante que a formatação vá acontecer.** As pré-condições são
    reavaliadas pelo worker no momento da execução, sobre estado commitado.

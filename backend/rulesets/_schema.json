@@ -44,6 +44,15 @@
         "margens"
       ],
       "properties": {
+        "numeracao": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["distancia_superior_cm", "tamanho_pt"],
+          "properties": {
+            "distancia_superior_cm": { "type": "number", "exclusiveMinimum": 0 },
+            "tamanho_pt": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
         "largura_cm": {
           "type": "number",
           "exclusiveMinimum": 0

@@ -1,0 +1,72 @@
+# Perfil normativo da ABNT NBR 14724:2024 — Trabalhos acadêmicos.
+#
+# IMUTÁVEL: esta versão já é semeada no banco e um documento formatado guarda
+# slug + versão. Mudança de diretriz cria v3.yaml, nunca edita este arquivo.
+#
+# Cada valor abaixo é rastreável a uma seção da norma. Nada que a norma não
+# defina entra aqui — "completar" o perfil com valor de praxe é inventar norma.
+#
+# registro_verificado: false — `fonte` aponta para a página inicial do catálogo
+# oficial, não para o registro individual da norma, cuja URL permanente não foi
+# confirmada. Não existe chave para isso: o schema tem additionalProperties
+# false, então o rastro fica neste comentário e o identificador citável vai em
+# `nome`, o único campo que chega à tela.
+#
+# O QUE ESTE PERFIL NÃO COBRE, para ninguém o ler como "ABNT completa":
+#   - início da numeração na 1ª folha TEXTUAL (§5.3): o CDM não distingue
+#     capa e pré-textuais, então todas as páginas saem numeradas; documento que
+#     já tem cabeçalho ou rodapé fica como está, sem numeração nova;
+#   - filete de 5 cm e fonte menor da nota de rodapé (§5.2.1);
+#   - "natureza do trabalho" em espaço simples (§5.2): o CDM não tem esse papel;
+#   - espaço simples em branco entre referências (§5.2);
+#   - citações (NBR 10520) e referências (NBR 6023), a que a 14724 remete.
+slug: abnt-14724
+versao: 3
+nome: "ABNT NBR 14724:2024 — margens, entrelinha, exceções da §5.2 e numeração de página"
+fonte: https://www.abntcatalogo.com.br/
+pagina:
+  # A4 (§5.1).
+  largura_cm: 21.0
+  altura_cm: 29.7
+  margens:
+    # §5.1, alínea a): anverso — esquerda e superior 3 cm, direita e inferior 2 cm.
+    superior_cm: 3
+    inferior_cm: 2
+    esquerda_cm: 3
+    direita_cm: 2
+  # §5.3 — canto superior direito, a 2 cm da borda superior. O "a 2 cm da borda
+  # direita" é dado pela margem direita acima.
+  numeracao:
+    distancia_superior_cm: 2
+    # ESCOLHA DESTE PERFIL: a norma pede "tamanho menor e uniforme" que 12, sem
+    # fixar o número.
+    tamanho_pt: 10
+corpo:
+  # §5.1 — "fonte tamanho 12" para o texto.
+  tamanho_pt: 12
+  # §5.2 — entrelinha 1,5 no texto.
+  entrelinha: 1.5
+  # As cinco chaves abaixo são OMITIDAS DELIBERADAMENTE: a norma é silente
+  # nelas, e ausência da chave significa "preserve o que o documento tem".
+  #
+  # fonte: a 14724:2024 define o TAMANHO, não a família — não há menção a
+  #   Times New Roman nem a Arial em nenhum ponto do texto normativo.
+  # alinhamento: a norma não prescreve alinhamento do texto corrido.
+  # recuo_cm: a norma não define recuo de primeira linha; a palavra "recuo"
+  #   não aparece no texto normativo.
+  # espaco_antes_pt: a norma não define espaço antes do parágrafo.
+  # espaco_depois_pt: a norma não define espaço depois do parágrafo.
+# §5.2 — espaço SIMPLES nas citações diretas com mais de três linhas, notas de
+# rodapé, referências, legendas e fontes. O motor só altera bloco cujo papel o
+# documento declarou (estilo) ou o dono confirmou. Limites conhecidos:
+#   - SUPER-APLICA em citação: não conta linhas renderizadas, então uma citação
+#     curta com estilo de citação também vai para espaço simples (aceito);
+#   - referência e legenda vêm de heurística: só mudam após confirmação;
+#   - nota_rodape: as notas vivem em footnotes.xml, que o motor não toca;
+#   - análise antiga pode trazer citação adivinhada pelo recuo como declarada;
+#     reanalisar o documento corrige (não há migração do CDM persistido).
+entrelinha_por_papel:
+  citacao: 1
+  referencia: 1
+  legenda: 1
+  nota_rodape: 1
