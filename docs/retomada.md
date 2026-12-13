@@ -1,5 +1,9 @@
 # Retomada
 
+## Checkpoint 13/12/2026 — preview na tela: CORRIGIDO
+
+No navegador interno (Chromium), envio e lista funcionam e o iframe recebe a URL publica, mas fica em branco: `ERR_BLOCKED_BY_CLIENT` por causa de `sandbox="allow-same-origin"` em `PreviewDeDocumento.tsx`. Removido por decisao do usuario; conferido na tela, lint/typecheck/38 testes do front ok. Chrome/Edge/Firefox reais nao testados.
+
 ## Checkpoint 13/12/2026 — URL assinada com endereço público
 
 `STORAGE_ENDPOINT_PUBLICO` (opcional) é usado só para assinar; compose define `http://127.0.0.1:9000`. Medido em 13/12: `go test ./internal/...` sem FAIL; no compose, DOCX, PDF formatado e preview baixaram direto (200). Frontend no navegador não testado.

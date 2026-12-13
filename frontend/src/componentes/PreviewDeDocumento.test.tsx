@@ -26,6 +26,8 @@ describe('PreviewDeDocumento', () => {
 
     const quadro = await screen.findByTitle(/pré-visualiza/i)
     expect(quadro).toHaveAttribute('src', 'https://minio.local/preview/doc-1.pdf?assinatura=abc')
+    // Com sandbox o Chromium não abre o leitor de PDF e o quadro fica em branco.
+    expect(quadro).not.toHaveAttribute('sandbox')
     expect(chamada).toHaveBeenCalledWith(
       '/v1/documentos/doc-1/preview',
       expect.objectContaining({ credentials: 'include' }),

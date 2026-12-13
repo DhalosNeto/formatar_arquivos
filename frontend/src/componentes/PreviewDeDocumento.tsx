@@ -62,26 +62,16 @@ export function PreviewDeDocumento({ documentoId, temPreview }: PreviewDeDocumen
   }
 
   return (
+    // Regra desligada só aqui; o motivo está no comentário dentro do elemento.
+    // oxlint-disable-next-line react/iframe-missing-sandbox
     <iframe
       title="Pré-visualização do documento"
       src={data.url}
-      // O conteúdo vem de um DOCX que o usuário enviou, convertido pelo
-      // LibreOffice e servido pelo storage — origem diferente da aplicação.
-      // Sem `sandbox`, o documento emoldurado pode navegar a janela de cima
-      // (`top.location`), que é vetor de redirecionamento e phishing. Qualquer
-      // valor de sandbox já bloqueia isso: allow-top-navigation não entra por
-      // padrão.
-      //
-      // SEM allow-scripts de propósito. Combinar allow-scripts com
-      // allow-same-origin deixaria o quadro remover o próprio sandbox, e o
-      // visualizador de PDF do navegador é interno — não depende de script da
-      // página. allow-same-origin fica porque o visualizador precisa buscar os
-      // próprios recursos na origem do arquivo.
-      //
-      // ⚠️ NÃO verificado em navegador real: jsdom não renderiza PDF. Conferir
-      // no Chrome e no Firefox antes de confiar — está registrado nas
-      // pendências de docs/estado-do-backend.md.
-      sandbox="allow-same-origin"
+      // SEM sandbox, de propósito: o Chromium não abre o leitor de PDF num
+      // iframe com sandbox e o quadro fica em branco (medido em 13/12/2026).
+      // O que se embute é um PDF gerado pelo nosso conversor, com Content-Type
+      // fixo e em origem diferente da aplicação. Se um dia o storage puder
+      // servir outro tipo de conteúdo aqui, a decisão precisa ser revista.
       // Altura relativa à janela, não fixa em pixel: o leitor de PDF nativo
       // gasta espaço com a própria barra e a faixa de miniaturas, então um
       // quadro baixo demais deixa a página do artigo ilegível.
