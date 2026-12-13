@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,19 +26,19 @@ import (
 )
 
 const (
-	minioUsuarioTeste = "usuario-teste"
-	minioSenhaTeste   = "senha-teste-1234"
-	bucketTeste       = "documentos-teste"
+	s3UsuarioTeste = "usuario-teste"
+	s3SenhaTeste   = "senha-teste-1234"
+	bucketTeste    = "documentos-teste"
 )
 
-// TestRoundTripSalvarEObterContraMinIO prova que Salvar/Obter contra um MinIO
+// TestRoundTripSalvarEObterContraS3Real prova que Salvar/Obter contra um SeaweedFS
 // real gravam e devolvem os mesmos bytes — a spec unitária só valida entrada
 // antes da rede, nunca chega a tocar o objeto de verdade.
-func TestRoundTripSalvarEObterContraMinIO(t *testing.T) {
+func TestRoundTripSalvarEObterContraS3Real(t *testing.T) {
 	ctx, cancelar := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancelar()
 
-	cliente, _ := novoClienteMinIO(t, ctx)
+	cliente, _ := novoClienteS3Descartavel(t, ctx)
 
 	conteudo := make([]byte, 4096)
 	_, err := rand.Read(conteudo)
@@ -74,7 +75,7 @@ func TestURLPreAssinadaFuncionaViaHTTPDireto(t *testing.T) {
 	ctx, cancelar := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancelar()
 
-	cliente, _ := novoClienteMinIO(t, ctx)
+	cliente, _ := novoClienteS3Descartavel(t, ctx)
 
 	conteudo := []byte("conteúdo assinado de teste — 文 😀")
 	chave := vo.ChaveStorage("documentos/assinada/arquivo.txt")
@@ -113,7 +114,7 @@ func TestBucketNaoEhPublico(t *testing.T) {
 	ctx, cancelar := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancelar()
 
-	cliente, endpoint := novoClienteMinIO(t, ctx)
+	cliente, endpoint := novoClienteS3Descartavel(t, ctx)
 
 	conteudo := []byte("segredo")
 	chave := vo.ChaveStorage("documentos/privado/arquivo.txt")
@@ -137,7 +138,7 @@ func TestBucketNaoEhPublico(t *testing.T) {
 		// Validade mínima positiva permitida pelo contrato de URLPreAssinada é
 		// usada aqui, e o teste aguarda o relógio ultrapassar essa validade
 		// antes de bater na URL — sem isso o teste provaria só que o SDK
-		// aceita "1s", não que o MinIO recusa depois de vencer.
+		// aceita "1s", não que o SeaweedFS recusa depois de vencer.
 		validadeCurta := time.Second
 		url, err := cliente.URLPreAssinada(ctx, chave, validadeCurta)
 		if err != nil {
@@ -169,14 +170,14 @@ type soReader struct{ io.Reader }
 // io.Reader puro, sem Seek/ReadAt/WriteTo — o corpo real de um upload HTTP
 // multipart — e grava exatamente os mesmos bytes. É o regression test direto
 // do achado corrigido nesta rodada: PutObject com io.LimitReader por cima
-// falhava contra S3/MinIO real com "failed to seek body to start, request
+// falhava contra S3/SeaweedFS real com "failed to seek body to start, request
 // stream is not seekable"; manager.Uploader bufferiza em bytes.Reader
 // internamente e não exige que o corpo original seja seekable.
 func TestSalvarComCorpoNaoSeekableFazRoundTrip(t *testing.T) {
 	ctx, cancelar := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancelar()
 
-	cliente, _ := novoClienteMinIO(t, ctx)
+	cliente, _ := novoClienteS3Descartavel(t, ctx)
 
 	conteudo := make([]byte, 4096)
 	if _, err := rand.Read(conteudo); err != nil {
@@ -219,7 +220,7 @@ func TestSalvarComLeitorMentirosoTruncaNoTamanhoDeclarado(t *testing.T) {
 	ctx, cancelar := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancelar()
 
-	cliente, _ := novoClienteMinIO(t, ctx)
+	cliente, _ := novoClienteS3Descartavel(t, ctx)
 
 	const tamanhoDeclarado = 1024
 	conteudoReal := make([]byte, 10*1024) // 10 KiB reais, dez vezes o declarado
@@ -259,7 +260,7 @@ func TestSalvarComCorpoMenorQueTamanhoDeclaradoNaoFalha(t *testing.T) {
 	ctx, cancelar := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancelar()
 
-	cliente, _ := novoClienteMinIO(t, ctx)
+	cliente, _ := novoClienteS3Descartavel(t, ctx)
 
 	conteudoReal := []byte("0123456789") // 10 bytes reais
 	const tamanhoDeclarado = 4096
@@ -284,30 +285,30 @@ func TestSalvarComCorpoMenorQueTamanhoDeclaradoNaoFalha(t *testing.T) {
 	}
 }
 
-// novoClienteMinIO sobe um container MinIO descartável, cria o bucket de
+// novoClienteS3Descartavel sobe um container SeaweedFS descartável, cria o bucket de
 // teste via SDK e devolve um ClienteS3 apontado para ele, junto do endpoint
 // HTTP usado (para os testes que precisam montar uma URL à mão). Reaproveita
 // o padrão de backend/migrations/documento_dono_test.go (HostConfigModifier +
 // WaitingFor + Cleanup com contexto próprio).
-func novoClienteMinIO(t *testing.T, ctx context.Context) (*ClienteS3, string) {
+func novoClienteS3Descartavel(t *testing.T, ctx context.Context) (*ClienteS3, string) {
 	t.Helper()
 
 	instancia, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
-			// Registro oficial da MinIO: docker.io/minio/minio nega pull anônimo.
 			// Fixado por digest para a suíte não quebrar sozinha quando a tag mover.
-			Image: "quay.io/minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e",
-			Env: map[string]string{
-				"MINIO_ROOT_USER":     minioUsuarioTeste,
-				"MINIO_ROOT_PASSWORD": minioSenhaTeste,
-			},
-			Cmd:          []string{"server", "/data"},
+			Image: "docker.io/chrislusf/seaweedfs@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f",
+			Files: []testcontainers.ContainerFile{{
+				Reader:            strings.NewReader(`{"identities":[{"name":"teste","credentials":[{"accessKey":"` + s3UsuarioTeste + `","secretKey":"` + s3SenhaTeste + `"}],"actions":["Admin","Read","Write","List","Tagging"]}]}`),
+				ContainerFilePath: "/etc/seaweedfs/s3.json",
+				FileMode:          0o444,
+			}},
+			Cmd:          []string{"server", "-dir=/data", "-s3", "-s3.port=9000", "-s3.config=/etc/seaweedfs/s3.json"},
 			ExposedPorts: []string{"9000/tcp"},
 			HostConfigModifier: func(cfg *container.HostConfig) {
 				cfg.NetworkMode = container.NetworkMode(os.Getenv("MIGRACOES_REDE_CONTAINER"))
 				cfg.PortBindings = network.PortMap{network.MustParsePort("9000/tcp"): {{HostIP: netip.MustParseAddr("127.0.0.1"), HostPort: "0"}}}
 			},
-			WaitingFor: wait.ForHTTP("/minio/health/live").WithPort("9000/tcp").WithStartupTimeout(time.Minute),
+			WaitingFor: wait.ForHTTP("/healthz").WithPort("9000/tcp").WithStartupTimeout(time.Minute),
 		},
 		Started: true,
 	})
@@ -320,7 +321,7 @@ func novoClienteMinIO(t *testing.T, ctx context.Context) (*ClienteS3, string) {
 			ctxCleanup, cancelarCleanup := context.WithTimeout(context.Background(), 30*time.Second) //nolint:contextcheck // ver comentário acima.
 			defer cancelarCleanup()
 			if err := instancia.Terminate(ctxCleanup); err != nil {
-				t.Errorf("remover MinIO descartável: %v", err)
+				t.Errorf("remover SeaweedFS descartável: %v", err)
 			}
 		})
 	}
@@ -337,18 +338,18 @@ func novoClienteMinIO(t *testing.T, ctx context.Context) (*ClienteS3, string) {
 	cfg := config.Storage{
 		Endpoint:  endpoint,
 		Bucket:    bucketTeste,
-		AccessKey: minioUsuarioTeste,
-		SecretKey: minioSenhaTeste,
+		AccessKey: s3UsuarioTeste,
+		SecretKey: s3SenhaTeste,
 		Regiao:    "us-east-1",
 	}
 
 	cliente, err := NovoClienteS3(ctx, cfg)
 	if err != nil {
-		t.Fatalf("construir cliente contra MinIO real: %v", err)
+		t.Fatalf("construir cliente contra SeaweedFS real: %v", err)
 	}
 
 	if _, err := cliente.s3.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String(bucketTeste)}); err != nil {
-		t.Fatalf("criar bucket de teste no MinIO: %v", err)
+		t.Fatalf("criar bucket de teste no SeaweedFS: %v", err)
 	}
 
 	return cliente, endpoint

@@ -1,5 +1,5 @@
 // Package storage adapta o armazenamento de documentos a um bucket compatível
-// com S3 (Amazon S3 em produção, MinIO em desenvolvimento).
+// com S3 (Amazon S3 em produção, SeaweedFS em desenvolvimento).
 package storage
 
 import (

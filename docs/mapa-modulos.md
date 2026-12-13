@@ -86,7 +86,7 @@ retira perfil de circulação** — takedown é débito do executor.
 - Só `internal/data` pode importar pgx **diretamente** — teste em `internal/arquitetura/fronteira_test.go`
 
 ## MOD: storage ✅
-**keywords:** S3, MinIO, bucket, URL pre-assinada, presigned, chave, upload, download
+**keywords:** S3, SeaweedFS, bucket, URL pre-assinada, presigned, chave, upload, download
 
 - `backend/internal/infra/storage/s3.go` — `ClienteS3`, `NovoClienteS3`, `URLPreAssinada`, `Salvar`, `Obter`, `Verificador`, `NovoVerificador`, `ValidadePadraoURL` (15m), `ValidadeMaximaURL` (1h)
 - URL assinada é **só GET** (`PresignGetObject`). Não existe caminho para assinar PUT.
@@ -194,8 +194,8 @@ por `io.LimitReader`, compartilhado pelos três chamadores.
 
 - `cmd/api/main.go` monta Postgres, storage, conversor, serviço de documentos, criação de jobs e `ServicoAnalise`; registra saúde e documentos (incluindo análise/estrutura), com verificadores de Postgres, storage e `pdfconv`.
 - `cmd/worker/main.go` monta gerenciador, storage, conversor, executor e finalizador; chama `fila.Laco.Executar`. A análise enfileira jobs; o upload mantém preview síncrono (ver `MOD: fila-worker`).
-- **Provado rodando**: `/v1/prontidao` devolve 200 com tudo de pé e 503 sem vazar nada com o MinIO derrubado
-- ⚠️ Compose usa `http://minio:9000` também para assinar URLs: risco de host inacessível ao browser, inferido do código, sem teste E2E nesta revisão.
+- **Provado rodando**: `/v1/prontidao` devolve 200 com tudo de pé e 503 sem vazar nada com o storage derrubado (medido com MinIO, antes da troca)
+- ⚠️ Compose usa `http://s3:9000` também para assinar URLs: risco de host inacessível ao browser, inferido do código, sem teste E2E nesta revisão.
 
 ## MOD: migrations ✅
 **keywords:** migration, goose, schema, 00001, 00002, 00003, sessao_id, chave_idempotencia
@@ -207,11 +207,11 @@ por `io.LimitReader`, compartilhado pelos três chamadores.
 - `migrations/README.md` tem os cuidados operacionais
 
 ## MOD: testes-integracao ✅
-**keywords:** testcontainers, integration, podman, harness, MinIO, postgres descartavel, fixture
+**keywords:** testcontainers, integration, podman, harness, SeaweedFS, postgres descartavel, fixture
 
 - Build tag: `//go:build integration`
 - `backend/internal/data/postgres/postgres_integration_test.go` — harness de referência: `executarComPostgresDescartavel`, `subirPostgres`, `criarUsuario`, `inserirDocumento`, `inserirJobFixtureSQL`, `inserirJobFixtureComStatusSQL`
-- `backend/internal/infra/storage/s3_integration_test.go` — `novoClienteMinIO`
+- `backend/internal/infra/storage/s3_integration_test.go` — `novoClienteS3Descartavel`
 - `backend/migrations/{documento_dono,job_idempotencia}_test.go`
 - Comando nesta máquina:
   ```sh
@@ -221,7 +221,7 @@ por `io.LimitReader`, compartilhado pelos três chamadores.
   ```
 - `golangci-lint` não está no PATH. Use a mesma forma do `Makefile`:
   `cd backend && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest run ./...` (acrescente `--build-tags=integration` quando o alvo tiver teste com essa tag)
-- Harnesses de integração fixam imagens por **digest**; isso não vale para todas as imagens do compose, que usa também tags. MinIO vem do **quay.io**.
+- Harnesses de integração fixam imagens por **digest**; isso não vale para todas as imagens do compose, que usa também tags. SeaweedFS vem do Docker Hub, por digest.
 
 ## MOD: arquitetura-fronteiras ✅
 **keywords:** fronteira, hexagonal, dependencia, import proibido, camada
