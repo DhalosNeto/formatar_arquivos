@@ -64,6 +64,11 @@ func (g *Gerenciador) Documentos() contracts.DocumentoRepo { return NovoReposito
 // Rulesets devolve o repositório de perfis de formatação.
 func (g *Gerenciador) Rulesets() contracts.RulesetRepo { return NovoRepositorioRuleset(g.pool) }
 
+// RulesetsCatalogo devolve a listagem de perfis disponíveis.
+func (g *Gerenciador) RulesetsCatalogo() contracts.CatalogoRulesetRepo {
+	return NovoRepositorioRuleset(g.pool)
+}
+
 // RulesetsConsulta devolve o repositório de leitura de perfis por ID.
 func (g *Gerenciador) RulesetsConsulta() contracts.ConsultaRulesetRepo {
 	return NovoRepositorioRuleset(g.pool)

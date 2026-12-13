@@ -219,9 +219,9 @@ catálogo.
 
 #### Limites que você precisa conhecer antes de construir tela
 
-1. **Nenhum perfil normativo real existe.** O DOCX sai formatado pelo perfil
-   informado, e nada aqui afirma conformidade com ABNT, APA ou periódico. Os
-   valores da ABNT NBR 14724 não foram preenchidos a partir de fonte oficial.
+1. **Nenhum perfil cobre uma norma inteira.** O `abnt-14724` v2 aplica margens,
+   entrelinha e as exceções da §5.2; numeração de página, citações e
+   referências ficam de fora. Nada aqui afirma conformidade.
 2. **202 não garante que a formatação vá acontecer.** As pré-condições são
    reavaliadas pelo worker no momento da execução, sobre estado commitado.
 3. **Falha do worker deixa o job em `falhou`; o dono recupera com
@@ -362,6 +362,21 @@ Consequência para a tela: se a estrutura detectada marcou como tabela algo que 
 autor considera texto (ou o contrário), **não há correção pela API**. O caminho é
 ajustar o documento e reenviar.
 
+### `GET /v1/rulesets`
+
+Perfis que o usuário pode escolher. Não exige nem cria sessão.
+
+**200** com um array (vazio, nunca `null`):
+```json
+[{ "id": "…", "slug": "abnt-14724", "versao": 2,
+   "nome": "ABNT NBR 14724:2024 — margens, entrelinha e exceções da §5.2",
+   "fonte": "https://…" }]
+```
+
+De cada `slug` sai só a versão **ativa** mais alta. Use o `id` como
+`ruleset_id`. O nome diz o que o perfil cobre; nenhum perfil cobre a norma
+inteira, e a tela precisa dizer isso.
+
 ### `GET /v1/jobs/{id}`
 
 Consulta o processamento de um documento da sessão. **200** retorna o mesmo
@@ -412,8 +427,7 @@ perfil parte de `analisado` ou de `formatado`.
 
 Não construa tela para estes; eles chegam nas fases seguintes:
 
-- catálogo de revistas e escolha de ruleset (F3)
-- conversão do artefato formatado para PDF ou LaTeX (F7) — o DOCX formatado JÁ pode ser disparado e baixado, ver as duas rotas acima
+- conversão do artefato formatado para LaTeX (F7)
 - acompanhamento de job por SSE (polling via GET já disponível)
 - cadastro, login e histórico por usuário (F7)
 

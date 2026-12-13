@@ -12,7 +12,7 @@ const FOLGA_MS = 60_000
  * TanStack Query, que é o comportamento certo: melhor não renovar do que
  * renovar em laço por causa de uma data que não soubemos ler.
  */
-function margemAntesDeExpirar(expiraEm: string | undefined): number {
+export function margemAntesDeExpirar(expiraEm: string | undefined): number {
   if (!expiraEm) {
     return 0
   }

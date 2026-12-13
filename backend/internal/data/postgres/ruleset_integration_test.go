@@ -568,3 +568,28 @@ func TestSemearPerfilSilenteRoundTripEReSeedIdempotente(t *testing.T) {
 	assert.Equal(t, gravado, lerSeed(t, perfil), "A15: o re-seed não executa UPDATE")
 	assert.Equal(t, 1, contarSeed(t, perfil.Slug))
 }
+
+// O catálogo mostra, de cada slug, só a versão ativa mais alta.
+func TestListarDisponiveisDevolveAUltimaVersaoAtivaDeCadaSlug(t *testing.T) {
+	ctx := context.Background()
+	v1 := perfilSeed()
+	v2, v3 := v1, v1
+	v2.Versao, v3.Versao = 2, 3
+	require.NoError(t, gerente.Rulesets().Semear(ctx, []ruleset.Definicao{v1, v2, v3}))
+	_, err := bancoSQL.ExecContext(ctx, "UPDATE rulesets SET ativo=false WHERE slug=$1 AND versao=3", v1.Slug)
+	require.NoError(t, err)
+
+	perfis, err := gerente.RulesetsCatalogo().ListarDisponiveis(ctx)
+	require.NoError(t, err)
+
+	var doSlug []ruleset.Resumo
+	for _, p := range perfis {
+		if p.Slug == v1.Slug {
+			doSlug = append(doSlug, p)
+		}
+	}
+	require.Len(t, doSlug, 1)
+	assert.Equal(t, 2, doSlug[0].Versao)
+	assert.Equal(t, v1.Nome, doSlug[0].Nome)
+	assert.Equal(t, v1.Fonte, doSlug[0].Fonte)
+}

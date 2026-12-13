@@ -13,6 +13,13 @@ type RulesetRepo interface {
 	Semear(context.Context, []ruleset.Definicao) error
 }
 
+// CatalogoRulesetRepo lista os perfis que um usuário pode escolher: somente os
+// ativos, e de cada slug somente a versão mais alta. Versões antigas seguem
+// legíveis por ID, para reproduzir documentos já formatados.
+type CatalogoRulesetRepo interface {
+	ListarDisponiveis(context.Context) ([]ruleset.Resumo, error)
+}
+
 // ConsultaRulesetRepo lê um perfil já semeado pelo seu ID.
 //
 // Porta separada de RulesetRepo porque ler catálogo e semear catálogo são casos

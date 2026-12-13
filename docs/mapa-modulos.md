@@ -20,6 +20,11 @@ Medições históricas e limites da evidência: `docs/estado-do-backend.md`.
 
 ---
 
+## MOD: catalogo-de-perfis-e-tela-de-formatacao ✅ (ruleset, rulesets, perfil, formatar, download)
+
+- `GET /v1/rulesets`: `rotas/root/webrotas/rulesets`, `webservices/catalogo.go` (`ServicoCatalogo`), `data/postgres/ruleset.go` (`ListarDisponiveis`).
+- Tela: `frontend/src/api/formatacao.ts` (`formatarDocumento`), `componentes/FormatacaoDeDocumento.tsx`.
+
 ## MOD: rulesets-seed ✅
 **keywords:** ruleset, schema, YAML, seed, semear, checksum, imutabilidade, F3
 
