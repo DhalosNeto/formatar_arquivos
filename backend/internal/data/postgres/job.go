@@ -275,6 +275,31 @@ func (r *RepositorioJob) Salvar(ctx context.Context, job entity.Job, statusAtual
 	return nil
 }
 
+// SalvarDoDono é o Salvar do DONO: o mesmo compare-and-set sobre status, mais o
+// filtro de dono por EXISTS em documentos no WHERE (nunca em Go). Não toca em
+// tentativas. Zero linhas afetadas — job alheio, inexistente ou com status que
+// mudou — é conflito, nunca sucesso silencioso.
+func (r *RepositorioJob) SalvarDoDono(ctx context.Context, solicitante vo.Dono, job entity.Job, statusAtual entity.StatusJob) error {
+	var resultado []byte
+	if len(job.Resultado) > 0 {
+		resultado = job.Resultado
+	}
+	usuarioID, sessaoID := solicitante.ParaColunas()
+	marca, err := r.pool.Exec(ctx,
+		`UPDATE jobs SET status=$1, progresso=$2, erro=$3, resultado=$4, iniciado_em=$5, finalizado_em=$6
+		 WHERE id=$7 AND status=$8
+		   AND EXISTS (SELECT 1 FROM documentos d WHERE d.id = jobs.documento_id AND (d.usuario_id = $9 OR d.sessao_id = $10))`,
+		string(job.Status), job.Progresso, textoOuNulo(job.Erro), resultado,
+		job.IniciadoEm, job.FinalizadoEm, job.ID, string(statusAtual), usuarioID, sessaoID)
+	if err != nil {
+		return envolverPostgres(err, "reenfileirar job")
+	}
+	if marca.RowsAffected() == 0 {
+		return errors.NovoErroConflito("job não pode ser reenfileirado")
+	}
+	return nil
+}
+
 // Reivindicar seleciona o job pendente mais antigo com FOR UPDATE SKIP
 // LOCKED, marca status=executando, incrementa tentativas e grava
 // iniciado_em, tudo em uma única instrução — dois workers concorrentes nunca

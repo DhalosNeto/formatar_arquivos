@@ -1963,3 +1963,109 @@ func TestExecutarFormatarMontaPlanoComCDMDevolvidoPorIniciarFormatacao(t *testin
 	assert.Equal(t, "both", atributosUnicosExecutor(t, paragrafos[1].PPr, "jc")["val"],
 		"A18: o parágrafo do CDM devolvido por IniciarFormatacao precisa sair formatado")
 }
+
+// ---------------------------------------------------------------------------
+// Recorte f3-reenfileiramento-com-dono (C4): o worker aceita documento em
+// falhou COM CDM e espelha, campo por campo, a recusa do lado web.
+//
+// RED: nos casos falhou com CDM (A17) o código atual recusa por conflito.
+// Os demais (A18, A19, A32) já passam hoje e fixam o que NÃO pode regredir.
+// ---------------------------------------------------------------------------
+
+// A17 + A32: um caso por termo do conjunto aceito (analisado, formatado,
+// falhou), todos com CDM válido: nenhuma recusa, documento termina formatado,
+// artefato gravado, nenhuma transição para falhou.
+func TestExecutarFormatarAceitaCadaStatusDoConjuntoAceito(t *testing.T) {
+	t.Parallel()
+	original := lerFixtureExecutor(t, "artigo-real-libreoffice.docx")
+	cdmPersistido := cdmDoDocxExecutor(t, original)
+	for _, status := range []documentoentity.Status{
+		documentoentity.StatusAnalisado, documentoentity.StatusFormatado, documentoentity.StatusFalhou,
+	} {
+		t.Run(string(status), func(t *testing.T) {
+			t.Parallel()
+			documento := documentoFormatavelExecutor(t, status, cdmPersistido)
+			repo := novoRepoFormatarFake(documento)
+			armazenador := &armazenadorExecutorFake{conteudo: original}
+			rulesetID := idRulesetExecutor()
+			executor := executorFormatarDeTeste(t, repo, armazenador, rulesetsAtivoExecutor(), log.Novo("debug", io.Discard))
+
+			resultado, err := executor.Executar(context.Background(), jobFormatarExecutor(documento.ID, rulesetID))
+
+			require.NoError(t, err, "documento em %s com CDM não pode ser recusado", status)
+			assert.NotEmpty(t, resultado)
+			chave, err := vo.NovaChaveFormatado(documento.ID, *rulesetID)
+			require.NoError(t, err)
+			require.Len(t, armazenador.salvos, 1, "artefato gravado no storage")
+			assert.Equal(t, chave, armazenador.salvos[0].chave)
+			assert.Equal(t, documentoentity.StatusFormatado, repo.status(documento.ID))
+			assert.Equal(t, 1, repo.transicoes[documentoentity.StatusFormatando])
+			assert.Equal(t, 1, repo.transicoes[documentoentity.StatusFormatado])
+			assert.Zero(t, repo.transicoes[documentoentity.StatusFalhou])
+		})
+	}
+}
+
+// A18: falhou com CDM VAZIO (falha ocorrida na análise) é conflito com
+// msgCDMAusente, sem NENHUMA transição (nem MarcarFalha) e sem ler perfil.
+func TestExecutarFormatarFalhouSemCDMRecusaComMsgCDMAusente(t *testing.T) {
+	t.Parallel()
+	original := lerFixtureExecutor(t, "artigo-real-libreoffice.docx")
+	for _, caso := range []struct {
+		nome string
+		cdm  json.RawMessage
+	}{{"cdm nulo", nil}, {"cdm vazio", json.RawMessage{}}} {
+		t.Run(caso.nome, func(t *testing.T) {
+			t.Parallel()
+			documento := documentoFormatavelExecutor(t, documentoentity.StatusFalhou, caso.cdm)
+			repo := novoRepoFormatarFake(documento)
+			armazenador := &armazenadorExecutorFake{conteudo: original}
+			rulesets := rulesetsAtivoExecutor()
+			executor := executorFormatarDeTeste(t, repo, armazenador, rulesets, log.Novo("debug", io.Discard))
+
+			resultado, err := executor.Executar(context.Background(), jobFormatarExecutor(documento.ID, idRulesetExecutor()))
+
+			var conflito *infraerrors.ErroConflito
+			require.ErrorAs(t, err, &conflito)
+			assert.Equal(t, msgCDMAusente, conflito.Mensagem)
+			assert.Nil(t, resultado)
+			assert.Empty(t, repo.transicoes, "zero transições, inclusive MarcarFalha")
+			assert.Equal(t, documentoentity.StatusFalhou, repo.status(documento.ID))
+			assert.Zero(t, rulesets.chamadas)
+			assert.Zero(t, armazenador.obtencoes)
+			assert.Empty(t, armazenador.salvos)
+		})
+	}
+}
+
+// A19: o conjunto recusado por status é exatamente recebido, analisando e
+// formatando (um caso por status), com CDM válido para o status ser o único
+// termo reprovado; espelha A16 da camada web.
+func TestExecutarFormatarRecusaRecebidoAnalisandoEFormatandoSemTransitar(t *testing.T) {
+	t.Parallel()
+	original := lerFixtureExecutor(t, "artigo-real-libreoffice.docx")
+	cdmValido := cdmDoDocxExecutor(t, original)
+	for _, status := range []documentoentity.Status{
+		documentoentity.StatusRecebido, documentoentity.StatusAnalisando, documentoentity.StatusFormatando,
+	} {
+		t.Run(string(status), func(t *testing.T) {
+			t.Parallel()
+			documento := documentoFormatavelExecutor(t, status, cdmValido)
+			repo := novoRepoFormatarFake(documento)
+			armazenador := &armazenadorExecutorFake{conteudo: original}
+			rulesets := rulesetsAtivoExecutor()
+			executor := executorFormatarDeTeste(t, repo, armazenador, rulesets, log.Novo("debug", io.Discard))
+
+			resultado, err := executor.Executar(context.Background(), jobFormatarExecutor(documento.ID, idRulesetExecutor()))
+
+			var conflito *infraerrors.ErroConflito
+			require.ErrorAs(t, err, &conflito)
+			assert.Equal(t, msgStatusNaoFormatav, conflito.Mensagem)
+			assert.Nil(t, resultado)
+			assert.Empty(t, repo.transicoes, "sem transição do documento")
+			assert.Equal(t, status, repo.status(documento.ID))
+			assert.Zero(t, rulesets.chamadas)
+			assert.Empty(t, armazenador.salvos)
+		})
+	}
+}

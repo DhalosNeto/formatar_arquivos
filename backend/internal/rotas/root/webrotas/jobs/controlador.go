@@ -13,6 +13,9 @@ import (
 // CaminhoItem é a rota de consulta de um job pelo id.
 const CaminhoItem = "/jobs/:id"
 
+// CaminhoReenfileiramento é a rota que devolve um job em falhou a pendente.
+const CaminhoReenfileiramento = "/jobs/:id/reenfileirar"
+
 const campoID = "id"
 
 // Mensagens e nomes de recurso fixos: nunca ecoam id, cookie nem conteúdo do
@@ -52,4 +55,24 @@ func (c *Controlador) TratarObtencao(ctx context.Context, requisicao rotas.Requi
 		return rotasutil.TratarErro(ctx, resposta, err)
 	}
 	return resposta.Ok(job)
+}
+
+// TratarReenfileiramento devolve a pendente um job em falhou do solicitante.
+//
+// Cookie ausente responde como job inexistente (sessao.Existente), nunca 401.
+// Não lê corpo nem query; o 202 não garante execução.
+func (c *Controlador) TratarReenfileiramento(ctx context.Context, requisicao rotas.Requisicao, resposta rotas.Resposta) error {
+	id, err := rotasutil.IDDaRota(requisicao, campoID)
+	if err != nil {
+		return rotasutil.TratarErro(ctx, resposta, err)
+	}
+	dono, err := sessao.Existente(requisicao, recursoJob)
+	if err != nil {
+		return rotasutil.TratarErro(ctx, resposta, err)
+	}
+	job, err := c.servico.Reenfileirar(ctx, dono, id)
+	if err != nil {
+		return rotasutil.TratarErro(ctx, resposta, err)
+	}
+	return resposta.Aceito(job)
 }

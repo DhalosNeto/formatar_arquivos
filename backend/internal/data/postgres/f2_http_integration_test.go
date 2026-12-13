@@ -16,6 +16,7 @@ import (
 	"github.com/daniel-halos/formatador/internal/domain/documento/entity"
 	documentoservice "github.com/daniel-halos/formatador/internal/domain/documento/service"
 	"github.com/daniel-halos/formatador/internal/domain/job/consulta"
+	"github.com/daniel-halos/formatador/internal/domain/job/reenfileiramento"
 	"github.com/daniel-halos/formatador/internal/domain/vo"
 	"github.com/daniel-halos/formatador/internal/rotas"
 	"github.com/daniel-halos/formatador/internal/rotas/root/webrotas/documentos"
@@ -48,7 +49,9 @@ func TestF2CorrecaoEConsultaJobHTTPComPostgres(t *testing.T) {
 	require.NoError(t, err)
 	consultas, err := consulta.NovoServico(gerente.JobsConsulta(), servicoDocumento)
 	require.NoError(t, err)
-	servicoJob, err := webservices.NovoServicoJob(consultas)
+	reenfileiramentos, err := reenfileiramento.NovoServico(gerente.JobsReenfileiramento(), consultas)
+	require.NoError(t, err)
+	servicoJob, err := webservices.NovoServicoJob(consultas, reenfileiramentos)
 	require.NoError(t, err)
 	servidor := echo.New()
 	rotas.AplicarEmEcho(servidor, documentos.Roteador(documentos.NovoControlador(nil, nil, aplicacao, nil), 1<<20), "/v1")
@@ -88,4 +91,66 @@ func TestF2CorrecaoEConsultaJobHTTPComPostgres(t *testing.T) {
 	require.Equal(t, 200, resposta.Code, resposta.Body.String())
 	require.NotContains(t, resposta.Body.String(), "PRIVADO-STORAGE")
 	require.NotContains(t, resposta.Body.String(), "resultado")
+}
+
+// POST /v1/jobs/{id}/reenfileirar de ponta a ponta com Postgres real
+// (A1/A2/A11/A12/A13): dono reenfileira, terceiro e ausente indistinguíveis,
+// concluido é 409, e a linha do terceiro não muda.
+func TestF3ReenfileirarJobHTTPComPostgres(t *testing.T) {
+	ctx := context.Background()
+	sessaoID := uuid.New()
+	dono, err := vo.NovoDonoSessao(sessaoID)
+	require.NoError(t, err)
+	documento := inserirDocumento(ctx, t, dono, 100)
+	servicoDocumento, err := documentoservice.NovoServico(gerente.Documentos(), 0)
+	require.NoError(t, err)
+	consultas, err := consulta.NovoServico(gerente.JobsConsulta(), servicoDocumento)
+	require.NoError(t, err)
+	reenfileiramentos, err := reenfileiramento.NovoServico(gerente.JobsReenfileiramento(), consultas)
+	require.NoError(t, err)
+	servicoJob, err := webservices.NovoServicoJob(consultas, reenfileiramentos)
+	require.NoError(t, err)
+	servidor := echo.New()
+	rotas.AplicarEmEcho(servidor, jobs.Roteador(jobs.NovoControlador(servicoJob)), "/v1")
+	postar := func(id uuid.UUID, cookie string) *httptest.ResponseRecorder {
+		requisicao := httptest.NewRequest(http.MethodPost, "/v1/jobs/"+id.String()+"/reenfileirar", nil)
+		if cookie != "" {
+			requisicao.AddCookie(&http.Cookie{Name: sessao.NomeCookie, Value: cookie})
+		}
+		resposta := httptest.NewRecorder()
+		servidor.ServeHTTP(resposta, requisicao)
+		return resposta
+	}
+	statusNoBanco := func(id uuid.UUID) string {
+		var status string
+		require.NoError(t, bancoSQL.QueryRowContext(ctx, `SELECT status FROM jobs WHERE id=$1`, id).Scan(&status))
+		return status
+	}
+
+	falhado := semearJobFalhadoSQL(ctx, t, documento.ID)
+	for _, cookie := range []string{"", uuid.NewString()} {
+		alheio := postar(falhado, cookie)
+		ausente := postar(uuid.New(), cookie)
+		require.Equal(t, 404, alheio.Code)
+		require.Equal(t, ausente.Body.String(), alheio.Body.String())
+		require.Equal(t, "falhou", statusNoBanco(falhado), "terceiro não reenfileira")
+	}
+
+	resposta := postar(falhado, sessaoID.String())
+	require.Equal(t, 202, resposta.Code, resposta.Body.String())
+	var publico webmodel.JobResposta
+	require.NoError(t, json.Unmarshal(resposta.Body.Bytes(), &publico))
+	require.Equal(t, "pendente", publico.Status)
+	require.NotContains(t, resposta.Body.String(), "antiga")
+	require.NotContains(t, resposta.Body.String(), "resultado")
+	require.Equal(t, "pendente", statusNoBanco(falhado))
+
+	// pendente já não é falhou: segundo POST é 409 e a linha não muda.
+	require.Equal(t, 409, postar(falhado, sessaoID.String()).Code)
+
+	concluido := inserirJobFixtureComStatusSQL(ctx, t, documento.ID, "concluido", 1, 100, nil)
+	conflito := postar(concluido, sessaoID.String())
+	require.Equal(t, 409, conflito.Code)
+	require.NotContains(t, conflito.Body.String(), concluido.String())
+	require.Equal(t, "concluido", statusNoBanco(concluido))
 }

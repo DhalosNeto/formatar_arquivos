@@ -19,8 +19,10 @@ import (
 // Mensagens fixas: nunca citam id, nome nem conteúdo do documento (regra 7).
 const (
 	mensagemFormatoNaoFormatavel = "apenas documentos docx podem ser formatados"
-	mensagemStatusNaoFormatavel  = "o documento ainda não está pronto para formatação"
-	mensagemSemFormatado         = "o documento ainda não tem formatação concluída para este perfil"
+	mensagemStatusNaoFormatavel  = "o documento não está em um estado que permita formatação"
+
+	mensagemCDMAusenteParaFormatar = "o documento não tem estrutura para ser formatado"
+	mensagemSemFormatado           = "o documento ainda não tem formatação concluída para este perfil"
 )
 
 // espacoIdempotenciaFormatacao é o espaço de nomes UUIDv5 das chaves de
@@ -104,14 +106,19 @@ func (s *ServicoFormatacao) Formatar(
 // conflito. Divergir faria as duas camadas recusarem o mesmo pedido com
 // respostas diferentes.
 //
-// O termo do CDM NÃO é duplicado aqui: `analisado` só é alcançável com CDM
-// não vazio (ConcluirAnalise valida o CDM) e `formatado` herda a invariante.
+// O termo do CDM é obrigatório aqui: `analisado` e `formatado` têm CDM não
+// vazio por invariante, mas `falhou` também é aceito e um documento que falhou
+// NA ANÁLISE está em falhou com CDM vazio. O conjunto recusado é exatamente
+// recebido, analisando e formatando.
 func recusarPreCondicaoDeFormatacao(documento entity.Documento) error {
 	if documento.Formato != vo.FormatoDocx {
 		return errors.NovoErroValidacao("formato", mensagemFormatoNaoFormatavel)
 	}
-	if documento.Status != entity.StatusAnalisado && documento.Status != entity.StatusFormatado {
+	if documento.Status != entity.StatusAnalisado && documento.Status != entity.StatusFormatado && documento.Status != entity.StatusFalhou {
 		return errors.NovoErroConflito(mensagemStatusNaoFormatavel)
+	}
+	if len(documento.CDM) == 0 {
+		return errors.NovoErroConflito(mensagemCDMAusenteParaFormatar)
 	}
 	return nil
 }

@@ -2,12 +2,14 @@ package webservices
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/google/uuid"
 
 	"github.com/daniel-halos/formatador/internal/application/web/webmodel"
 	"github.com/daniel-halos/formatador/internal/domain/cdm"
 	documentoservice "github.com/daniel-halos/formatador/internal/domain/documento/service"
+	"github.com/daniel-halos/formatador/internal/domain/job/consulta"
 	"github.com/daniel-halos/formatador/internal/domain/job/criacao"
 	jobentity "github.com/daniel-halos/formatador/internal/domain/job/entity"
 	"github.com/daniel-halos/formatador/internal/domain/vo"
@@ -31,31 +33,50 @@ var espacoIdempotenciaAnalise = uuid.MustParse("6f9b4a2e-1c3d-4f5a-8b7e-2d9c0a1b
 type ServicoAnalise struct {
 	documentos *documentoservice.Servico
 	jobs       *criacao.Servico
+	consultas  *consulta.Servico
 }
 
 // NovoServicoAnalise monta o serviço de análise.
-func NovoServicoAnalise(documentos *documentoservice.Servico, jobs *criacao.Servico) (*ServicoAnalise, error) {
+func NovoServicoAnalise(documentos *documentoservice.Servico, jobs *criacao.Servico, consultas *consulta.Servico) (*ServicoAnalise, error) {
 	if documentos == nil {
 		return nil, errors.NovoErroArgumentoNulo("documentos")
 	}
 	if jobs == nil {
 		return nil, errors.NovoErroArgumentoNulo("jobs")
 	}
-	return &ServicoAnalise{documentos: documentos, jobs: jobs}, nil
+	if consultas == nil {
+		return nil, errors.NovoErroArgumentoNulo("consultas")
+	}
+	return &ServicoAnalise{documentos: documentos, jobs: jobs, consultas: consultas}, nil
 }
 
 // Analisar enfileira a análise estrutural do documento e devolve o job.
 //
-// A chave de idempotência é DERIVADA do id do documento, não recebida do
-// cliente: sem isso, um duplo clique no frontend viraria dois jobs
-// concorrentes analisando o mesmo documento e disputando a mesma linha.
-// criacao.Servico já autoriza pelo dono e devolve o job existente quando a
-// chave se repete.
+// A chave de idempotência é DERIVADA do id do documento e da GERAÇÃO (número
+// de jobs analisar terminais), não recebida do cliente: sem isso, um duplo
+// clique viraria dois jobs concorrentes analisando o mesmo documento. Enquanto
+// a análise não é terminal a geração não muda e o POST devolve o mesmo job;
+// depois de terminal, a geração sobe e nasce um job NOVO (reanálise).
+// consultas.ListarDoDocumento já é escopada ao dono: documento alheio é 404.
+//
+// ATOMICIDADE: contar e criar não são atômicos. Dois POSTs concorrentes leem a
+// mesma geração, geram a mesma chave, e o ON CONFLICT (documento_id, chave) de
+// postgres/job.go torna isso idempotente.
 func (s *ServicoAnalise) Analisar(ctx context.Context, dono vo.Dono, documentoID uuid.UUID) (webmodel.JobResposta, error) {
+	existentes, err := s.consultas.ListarDoDocumento(ctx, dono, documentoID)
+	if err != nil {
+		return webmodel.JobResposta{}, err
+	}
+	geracao := 0
+	for _, existente := range existentes {
+		if existente.Tipo == jobentity.TipoAnalisar && existente.Status.Terminal() {
+			geracao++
+		}
+	}
 	job, err := s.jobs.Criar(ctx, dono, criacao.DadosNovoJob{
 		DocumentoID:       documentoID,
 		Tipo:              jobentity.TipoAnalisar,
-		ChaveIdempotencia: chaveIdempotenciaAnalise(documentoID),
+		ChaveIdempotencia: chaveIdempotenciaAnalise(documentoID, geracao),
 	})
 	if err != nil {
 		return webmodel.JobResposta{}, err
@@ -63,10 +84,20 @@ func (s *ServicoAnalise) Analisar(ctx context.Context, dono vo.Dono, documentoID
 	return paraJobResposta(job), nil
 }
 
-// chaveIdempotenciaAnalise deriva uma chave estável por documento. UUIDv5 é
-// determinístico por definição: o mesmo documento produz sempre a mesma chave.
-func chaveIdempotenciaAnalise(documentoID uuid.UUID) uuid.UUID {
-	return uuid.NewSHA1(espacoIdempotenciaAnalise, []byte("analisar:"+documentoID.String()))
+// chaveIdempotenciaAnalise deriva uma chave estável por (documento, geração).
+// UUIDv5 é determinístico: a mesma dupla produz sempre a mesma chave.
+//
+// ASSIMETRIA DELIBERADA: a geração 0 NÃO leva sufixo e reproduz byte a byte a
+// chave anterior ao recorte. Sem isso, um job analisar pendente/executando no
+// momento do deploy não casaria com a chave do próximo POST e o documento
+// ganharia uma segunda análise concorrente. Sufixo incondicional não quebra
+// nenhum caso de geração >= 1, só reabre essa janela.
+func chaveIdempotenciaAnalise(documentoID uuid.UUID, geracao int) uuid.UUID {
+	nome := "analisar:" + documentoID.String()
+	if geracao > 0 {
+		nome += ":" + strconv.Itoa(geracao)
+	}
+	return uuid.NewSHA1(espacoIdempotenciaAnalise, []byte(nome))
 }
 
 // ObterEstrutura devolve o CDM do documento, escopado ao dono.

@@ -1236,3 +1236,141 @@ func TestInserirOuObterFormatarSemRulesetIDNaoDesreferenciaNil(t *testing.T) {
 	assert.Equal(t, exigirErroGateDeRuleset(t, err), erroSemRuleset,
 		"RulesetID nil tem de dar exatamente o mesmo erro de perfil ausente")
 }
+
+// ---------------------------------------------------------------------------
+// Recorte f3-reenfileiramento-com-dono (C1/C7): SalvarDoDono.
+//
+// RED: gerente.JobsReenfileiramento() e ReenfileiramentoJobRepo ainda não
+// existem. Falha esperada por símbolo ausente em `go vet -tags=integration`.
+// Execução real depende de Podman (V7, pendência declarada na spec).
+// ---------------------------------------------------------------------------
+
+// semearJobFalhadoSQL grava um job falhou com estado "sujo" para provar a
+// limpeza (erro, resultado, progresso, timestamps) e a preservação de
+// tentativas (>= 1: com 0 o mutante SET tentativas=0 passaria).
+func semearJobFalhadoSQL(ctx context.Context, t *testing.T, documentoID uuid.UUID) uuid.UUID {
+	t.Helper()
+	id := inserirJobFixtureComStatusSQL(ctx, t, documentoID, entity.StatusFalhou, 2, 40, json.RawMessage(`{"chave":"antiga"}`))
+	_, err := bancoSQL.ExecContext(ctx,
+		`UPDATE jobs SET erro='falha anterior', iniciado_em=now() - interval '2 minutes', finalizado_em=now() - interval '1 minute' WHERE id=$1`, id)
+	require.NoError(t, err)
+	return id
+}
+
+// A1
+func TestSalvarDoDonoReenfileiraJobDoSolicitante(t *testing.T) {
+	ctx := context.Background()
+	reenfileiramento := gerente.JobsReenfileiramento()
+	execucao := gerente.JobsExecucao()
+	for _, caso := range []struct {
+		nome string
+		novo func(t *testing.T) vo.Dono
+	}{
+		{"dono sessao", func(t *testing.T) vo.Dono {
+			dono, err := vo.NovoDonoSessao(uuid.New())
+			require.NoError(t, err)
+			return dono
+		}},
+		{"dono usuario", func(t *testing.T) vo.Dono {
+			dono, err := vo.NovoDonoUsuario(criarUsuario(t))
+			require.NoError(t, err)
+			return dono
+		}},
+	} {
+		t.Run(caso.nome, func(t *testing.T) {
+			dono := caso.novo(t)
+			documento := inserirDocumento(ctx, t, dono, 100)
+			jobID := semearJobFalhadoSQL(ctx, t, documento.ID)
+			job, err := execucao.ObterPorIDInterno(ctx, jobID)
+			require.NoError(t, err)
+			require.Equal(t, 2, job.Tentativas, "pré-condição: tentativas >= 1")
+			require.NoError(t, job.Reenfileirar())
+
+			require.NoError(t, reenfileiramento.SalvarDoDono(ctx, dono, job, entity.StatusFalhou))
+
+			relido, err := execucao.ObterPorIDInterno(ctx, jobID)
+			require.NoError(t, err)
+			assert.Equal(t, entity.StatusPendente, relido.Status)
+			assert.Empty(t, relido.Erro)
+			assert.Zero(t, relido.Progresso)
+			assert.Nil(t, relido.IniciadoEm)
+			assert.Nil(t, relido.FinalizadoEm)
+			assert.Empty(t, relido.Resultado, "resultado limpo")
+			assert.Equal(t, 2, relido.Tentativas, "tentativas preservado, nunca zerado")
+		})
+	}
+}
+
+// A2: terceiro (incluindo mesma UUID em espécie diferente) recebe conflito e
+// a linha segue intacta. Mata o mutante "remover o EXISTS de documentos".
+func TestSalvarDoDonoDeTerceiroDevolveConflitoSemTocarALinha(t *testing.T) {
+	ctx := context.Background()
+	reenfileiramento := gerente.JobsReenfileiramento()
+	execucao := gerente.JobsExecucao()
+	idCompartilhado := uuid.New()
+	_, err := bancoSQL.ExecContext(ctx,
+		`INSERT INTO usuarios (id, email, senha_hash, nome) VALUES ($1, $2, 'ficticio', 'Teste')`,
+		idCompartilhado, idCompartilhado.String()+"@example.invalid")
+	require.NoError(t, err)
+	usuarioMesmoID, err := vo.NovoDonoUsuario(idCompartilhado)
+	require.NoError(t, err)
+	outraSessao, err := vo.NovoDonoSessao(uuid.New())
+	require.NoError(t, err)
+	donoReal, err := vo.NovoDonoSessao(idCompartilhado)
+	require.NoError(t, err)
+
+	for _, caso := range []struct {
+		nome        string
+		solicitante vo.Dono
+	}{
+		{"outra sessao", outraSessao},
+		{"usuario com o mesmo UUID da sessao dona", usuarioMesmoID},
+	} {
+		t.Run(caso.nome, func(t *testing.T) {
+			documento := inserirDocumento(ctx, t, donoReal, 100)
+			jobID := semearJobFalhadoSQL(ctx, t, documento.ID)
+			job, err := execucao.ObterPorIDInterno(ctx, jobID)
+			require.NoError(t, err)
+			require.NoError(t, job.Reenfileirar())
+
+			err = reenfileiramento.SalvarDoDono(ctx, caso.solicitante, job, entity.StatusFalhou)
+
+			var conflito *errors.ErroConflito
+			require.ErrorAsf(t, err, &conflito, "terceiro deveria dar conflito, deu %v", err)
+			assert.NotContains(t, err.Error(), jobID.String())
+			relido, err := execucao.ObterPorIDInterno(ctx, jobID)
+			require.NoError(t, err)
+			assert.Equal(t, entity.StatusFalhou, relido.Status, "a linha segue intacta")
+			assert.Equal(t, "falha anterior", relido.Erro)
+			assert.Equal(t, 40, relido.Progresso)
+			assert.NotEmpty(t, relido.Resultado)
+			assert.NotNil(t, relido.FinalizadoEm)
+		})
+	}
+}
+
+// A3: o compare-and-set sobre status. Mata o mutante "remover AND status=$2".
+func TestSalvarDoDonoComStatusAtualObsoletoDevolveConflito(t *testing.T) {
+	ctx := context.Background()
+	reenfileiramento := gerente.JobsReenfileiramento()
+	execucao := gerente.JobsExecucao()
+	dono, err := vo.NovoDonoSessao(uuid.New())
+	require.NoError(t, err)
+	documento := inserirDocumento(ctx, t, dono, 100)
+	jobID := semearJobFalhadoSQL(ctx, t, documento.ID)
+	job, err := execucao.ObterPorIDInterno(ctx, jobID)
+	require.NoError(t, err)
+	require.NoError(t, job.Reenfileirar())
+	// Entre a leitura e a escrita, um worker reivindicou o job.
+	_, err = bancoSQL.ExecContext(ctx, `UPDATE jobs SET status='executando', finalizado_em=NULL WHERE id=$1`, jobID)
+	require.NoError(t, err)
+
+	err = reenfileiramento.SalvarDoDono(ctx, dono, job, entity.StatusFalhou)
+
+	var conflito *errors.ErroConflito
+	require.ErrorAsf(t, err, &conflito, "CAS obsoleto deveria dar conflito, deu %v", err)
+	relido, err := execucao.ObterPorIDInterno(ctx, jobID)
+	require.NoError(t, err)
+	assert.Equal(t, entity.StatusExecutando, relido.Status, "a linha em execução não pode ser sobrescrita")
+	assert.Equal(t, 40, relido.Progresso)
+}

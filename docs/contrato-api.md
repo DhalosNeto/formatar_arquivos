@@ -175,10 +175,14 @@ com o resultado.
   "status": "pendente", "progresso": 0, "criado_em": "2026-09-21T00:00:00Z" }
 ```
 
-**Chamar duas vezes devolve o MESMO job**, com o mesmo `id` — a chave de
-idempotência é derivada do documento no servidor. Duplo clique no botão não
-cria duas análises concorrentes, então não é preciso desabilitá-lo por medo
-disso (desabilite por clareza, se quiser).
+**Chamar duas vezes devolve o MESMO job**, com o mesmo `id`, **enquanto a
+análise não terminou** (job `pendente` ou `executando`) — a chave de
+idempotência é derivada do documento e do número de análises já terminadas.
+Duplo clique no botão não cria duas análises concorrentes, então não é preciso
+desabilitá-lo por medo disso (desabilite por clareza, se quiser).
+**Depois que a análise termina** (`concluido`, `falhou` ou `cancelado`), um novo
+POST cria um job **novo** e reanalisa o documento, regravando a estrutura pelas
+regras vigentes. Não há teto de reanálises nesta fase.
 
 Para acompanhar, consulte `GET /v1/jobs/{id}` usando o ID retornado.
 O documento também expõe o `status`: `recebido` → `analisando` →
@@ -203,7 +207,10 @@ Chamar duas vezes com o **mesmo** `ruleset_id` devolve o **mesmo** job. Com
 **400** em `ruleset_id` ausente, malformado, nulo, duplicado no corpo, campo
 desconhecido, corpo acima do teto, `Content-Type` ausente ou diferente de
 `application/json`. **400** em `formato`, se o documento não for DOCX.
-**409** se o documento não está em `analisado` nem `formatado`. **404** se o
+**409** se o documento está em `recebido`, `analisando` ou `formatando`, ou se
+não há estrutura (CDM) gravada — inclusive em `falhou` quando a falha foi na
+análise. Documento em `falhou` **com** estrutura é aceito e formata a partir da
+última estrutura gravada. **404** se o
 documento não existe ou é de outro dono.
 
 **400 em `ruleset_id` também cobre perfil inexistente e perfil fora de
@@ -218,12 +225,10 @@ catálogo.
    valores da ABNT NBR 14724 não foram preenchidos a partir de fonte oficial.
 2. **202 não garante que a formatação vá acontecer.** As pré-condições são
    reavaliadas pelo worker no momento da execução, sobre estado commitado.
-3. **Qualquer falha do worker tranca aquele par (documento, perfil) de forma
-   permanente.** A idempotência devolve o job terminal, e **não existe rota de
-   cancelamento nem de nova tentativa**. O caminho é banal: `POST .../formatar`
-   seguido de `POST .../analisar` faz o worker recusar, porque reanálise é
-   transição válida a partir de `analisado`. Depois disso, aquele documento não
-   formata mais com aquele perfil. Use outro perfil, ou outro documento.
+3. **Falha do worker deixa o job em `falhou`; o dono recupera com
+   `POST /v1/jobs/{id}/reenfileirar`.** A idempotência continua devolvendo o job
+   terminal, então reenfileirar é o caminho de nova tentativa. Não existe rota
+   de cancelamento. Se o documento ficou sem estrutura, reanalise antes.
 4. **Formatação em andamento não tem cancelamento nem recuperação.** Se o worker
    morrer no meio, o documento fica em `formatando`, e o estado é por
    **documento**: nenhum outro perfil socorre.
@@ -360,6 +365,22 @@ Os status são `pendente`, `executando`, `concluido`, `falhou` e `cancelado`
 A resposta não expõe `resultado`, chave de storage ou conteúdo do documento.
 **400** para ID inválido; **404** para ausência de sessão, job inexistente
 ou documento de terceiro. Use polling; SSE ainda não está disponível.
+
+### `POST /v1/jobs/{id}/reenfileirar`
+
+Devolve um job em `falhou` ao estado `pendente`, para o worker tentar de novo.
+Sem corpo nem query. **202** com o mesmo formato de job do `GET`, em `pendente`
+e `progresso` 0; `resultado` e chaves de storage nunca aparecem.
+
+**400** para ID inválido. **404** para ausência de sessão, job inexistente ou
+job de terceiro (mesma resposta, sem criar sessão). **409** se o job não está
+em `falhou` (`concluido` não reabre), ou se o documento tem outro job do mesmo
+tipo ativo ou mais recente — só o job mais recente de cada tipo é reenfileirável.
+
+**202 não garante execução:** o documento continua em `falhou` enquanto o job
+está `pendente`, e o worker reavalia as pré-condições (documento `analisando` ou
+`formatando`, ou sem estrutura, ainda recusam). Não há teto de reenfileiramentos
+nem backoff nesta fase.
 
 ## Valores de `status`
 

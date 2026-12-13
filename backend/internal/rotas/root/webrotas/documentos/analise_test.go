@@ -28,6 +28,7 @@ import (
 	"github.com/daniel-halos/formatador/internal/domain/cdm"
 	"github.com/daniel-halos/formatador/internal/domain/documento/entity"
 	documentoservice "github.com/daniel-halos/formatador/internal/domain/documento/service"
+	"github.com/daniel-halos/formatador/internal/domain/job/consulta"
 	"github.com/daniel-halos/formatador/internal/domain/job/criacao"
 	jobentity "github.com/daniel-halos/formatador/internal/domain/job/entity"
 	"github.com/daniel-halos/formatador/internal/domain/job/repository"
@@ -60,7 +61,27 @@ func (r *jobsRepoMemoriaDocumentos) InserirOuObter(_ context.Context, _ vo.Dono,
 	return job, nil
 }
 
-var _ repository.CriacaoJobRepo = (*jobsRepoMemoriaDocumentos)(nil)
+// ObterPorID não é usado pelas rotas de documento.
+func (r *jobsRepoMemoriaDocumentos) ObterPorID(context.Context, vo.Dono, uuid.UUID) (jobentity.Job, error) {
+	panic("rotas de documento não consultam job por id")
+}
+
+// ListarPorDocumento alimenta a contagem de geração de ServicoAnalise (C5); a
+// autorização do dono é de consulta.Servico.
+func (r *jobsRepoMemoriaDocumentos) ListarPorDocumento(_ context.Context, _ vo.Dono, documentoID uuid.UUID) ([]jobentity.Job, error) {
+	var lista []jobentity.Job
+	for _, job := range r.porChave {
+		if job.DocumentoID == documentoID {
+			lista = append(lista, job)
+		}
+	}
+	return lista, nil
+}
+
+var (
+	_ repository.CriacaoJobRepo  = (*jobsRepoMemoriaDocumentos)(nil)
+	_ repository.ConsultaJobRepo = (*jobsRepoMemoriaDocumentos)(nil)
+)
 
 // analiseDeTeste monta um *webservices.ServicoAnalise sobre o MESMO
 // documentoservice.Servico já usado pelo resto da pilha de teste, com um
@@ -68,9 +89,12 @@ var _ repository.CriacaoJobRepo = (*jobsRepoMemoriaDocumentos)(nil)
 // (pipeline_test.go) e controladorComEspiaDeTeste (listagem_test.go).
 func analiseDeTeste(t *testing.T, docservico *documentoservice.Servico) *webservices.ServicoAnalise {
 	t.Helper()
-	jobsCriacao, err := criacao.NovoServico(novoJobsRepoMemoriaDocumentos(), docservico)
+	jobsRepo := novoJobsRepoMemoriaDocumentos()
+	jobsCriacao, err := criacao.NovoServico(jobsRepo, docservico)
 	exigirSemErroDocumentos(t, err)
-	analise, err := webservices.NovoServicoAnalise(docservico, jobsCriacao)
+	consultas, err := consulta.NovoServico(jobsRepo, docservico)
+	exigirSemErroDocumentos(t, err)
+	analise, err := webservices.NovoServicoAnalise(docservico, jobsCriacao, consultas)
 	exigirSemErroDocumentos(t, err)
 	return analise
 }

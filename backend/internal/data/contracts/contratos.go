@@ -22,6 +22,8 @@ type (
 	CriacaoJobRepo       = jobrepo.CriacaoJobRepo
 	ExecucaoJobRepo      = jobrepo.ExecucaoJobRepo
 	ReivindicacaoJobRepo = jobrepo.ReivindicacaoJobRepo
+
+	ReenfileiramentoJobRepo = jobrepo.ReenfileiramentoJobRepo
 )
 
 // GerenciadorDados agrupa os repositórios do sistema e o ciclo de vida da
@@ -38,5 +40,6 @@ type GerenciadorDados interface {
 	JobsCriacao() CriacaoJobRepo
 	JobsExecucao() ExecucaoJobRepo
 	JobsReivindicacao() ReivindicacaoJobRepo
+	JobsReenfileiramento() ReenfileiramentoJobRepo
 	Fechar()
 }
