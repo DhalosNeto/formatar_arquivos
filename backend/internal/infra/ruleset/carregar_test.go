@@ -351,3 +351,22 @@ func TestCarregarEntrelinhaPorPapelNaRaizDoArquivo(t *testing.T) {
 		})
 	}
 }
+
+// v2 = v1 mais as exceções de espaço simples da §5.2; o resto não muda.
+func TestCarregarPerfilABNT14724V2(t *testing.T) {
+	carregar := func(arquivo string) domainruleset.Definicao {
+		conteudo, err := os.ReadFile(filepath.Join("..", "..", "..", "rulesets", "abnt-14724", arquivo))
+		require.NoError(t, err)
+		definicao, err := Carregar(conteudo)
+		require.NoError(t, err)
+		return definicao
+	}
+	v1, v2 := carregar("v1.yaml"), carregar("v2.yaml")
+
+	assert.Equal(t, 2, v2.Versao)
+	assert.Equal(t, map[string]float64{"citacao": 1, "referencia": 1, "legenda": 1, "nota_rodape": 1}, v2.EntrelinhaPorPapel)
+	assert.Equal(t, v1.Slug, v2.Slug)
+	assert.Equal(t, v1.Fonte, v2.Fonte)
+	assert.Equal(t, v1.Pagina, v2.Pagina)
+	assert.Equal(t, v1.Corpo, v2.Corpo)
+}
