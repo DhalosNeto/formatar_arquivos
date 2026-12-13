@@ -58,6 +58,16 @@ type Pagina struct {
 	LarguraCM float64 `json:"largura_cm" yaml:"largura_cm"`
 	AlturaCM  float64 `json:"altura_cm" yaml:"altura_cm"`
 	Margens   Margens `json:"margens" yaml:"margens"`
+	// Numeracao nil preserva o documento. omitempty pelo mesmo contrato de
+	// imutabilidade de EntrelinhaPorPapel.
+	Numeracao *NumeracaoPagina `json:"numeracao,omitempty" yaml:"numeracao,omitempty"`
+}
+
+// NumeracaoPagina pede o número no canto superior direito. A distância da borda
+// direita é a margem direita da página.
+type NumeracaoPagina struct {
+	DistanciaSuperiorCM float64 `json:"distancia_superior_cm" yaml:"distancia_superior_cm"`
+	TamanhoPT           float64 `json:"tamanho_pt" yaml:"tamanho_pt"`
 }
 
 // Margens são as quatro margens da página, em centímetros.
@@ -175,7 +185,22 @@ func (pagina Pagina) validar() error {
 	if err := validarEixo(pagina.LarguraCM, pagina.Margens.EsquerdaCM, pagina.Margens.DireitaCM); err != nil {
 		return err
 	}
-	return validarEixo(pagina.AlturaCM, pagina.Margens.SuperiorCM, pagina.Margens.InferiorCM)
+	if err := validarEixo(pagina.AlturaCM, pagina.Margens.SuperiorCM, pagina.Margens.InferiorCM); err != nil {
+		return err
+	}
+	return pagina.validarNumeracao()
+}
+
+// O número precisa caber dentro da margem superior.
+func (pagina Pagina) validarNumeracao() error {
+	if pagina.Numeracao == nil {
+		return nil
+	}
+	distancia := pagina.Numeracao.DistanciaSuperiorCM
+	if !(distancia > 0 && distancia < pagina.Margens.SuperiorCM) || ValidarTamanhoCorpoPT(pagina.Numeracao.TamanhoPT) != nil {
+		return invalido("pagina.numeracao")
+	}
+	return nil
 }
 
 // Validar confere as dimensões e margens da página sem exigir o restante do ruleset.

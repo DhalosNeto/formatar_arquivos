@@ -370,3 +370,21 @@ func TestCarregarPerfilABNT14724V2(t *testing.T) {
 	assert.Equal(t, v1.Pagina, v2.Pagina)
 	assert.Equal(t, v1.Corpo, v2.Corpo)
 }
+
+// v3 = v2 mais a numeração de página; o resto não muda.
+func TestCarregarPerfilABNT14724V3(t *testing.T) {
+	carregar := func(arquivo string) domainruleset.Definicao {
+		conteudo, err := os.ReadFile(filepath.Join("..", "..", "..", "rulesets", "abnt-14724", arquivo))
+		require.NoError(t, err)
+		definicao, err := Carregar(conteudo)
+		require.NoError(t, err)
+		return definicao
+	}
+	v2, v3 := carregar("v2.yaml"), carregar("v3.yaml")
+
+	require.NotNil(t, v3.Pagina.Numeracao)
+	assert.Equal(t, domainruleset.NumeracaoPagina{DistanciaSuperiorCM: 2, TamanhoPT: 10}, *v3.Pagina.Numeracao)
+	assert.Nil(t, v2.Pagina.Numeracao)
+	v3.Pagina.Numeracao, v3.Versao, v3.Nome = nil, v2.Versao, v2.Nome
+	assert.Equal(t, v2, v3)
+}

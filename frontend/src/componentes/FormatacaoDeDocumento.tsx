@@ -70,7 +70,8 @@ export function FormatacaoDeDocumento({ documentoId }: { documentoId: string }) 
       </label>
 
       <p className="text-xs text-slate-500">
-        O perfil aplica só parte da norma. Numeração de página, citações e referências não são
+        O perfil aplica só parte da norma. Todas as páginas são numeradas, inclusive a capa, e um
+        arquivo que já tenha cabeçalho ou rodapé fica como está. Citações e referências não são
         conferidas: revise o arquivo antes de entregar.
       </p>
 

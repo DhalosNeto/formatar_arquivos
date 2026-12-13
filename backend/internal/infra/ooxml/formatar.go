@@ -38,9 +38,16 @@ func (documento *Documento) AplicarPlano(plano formatador.Plano, ausentes Margen
 	copia := *documento
 	// maps.Clone(nil) devolve nil, e SubstituirParte aloca sob demanda.
 	copia.partesSubstituidas = maps.Clone(documento.partesSubstituidas)
+	copia.partesNovas = maps.Clone(documento.partesNovas)
 
 	if err := copia.AplicarPagina(plano.Pagina, ausentes); err != nil {
 		return err
+	}
+
+	if plano.Pagina.Numeracao != nil {
+		if err := copia.aplicarNumeracaoPagina(*plano.Pagina.Numeracao); err != nil {
+			return err
+		}
 	}
 
 	referencias := plano.ReferenciasCorpo
@@ -90,5 +97,6 @@ func (documento *Documento) AplicarPlano(plano formatador.Plano, ausentes Margen
 	}
 
 	documento.partesSubstituidas = copia.partesSubstituidas
+	documento.partesNovas = copia.partesNovas
 	return nil
 }

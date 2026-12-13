@@ -385,6 +385,7 @@ Passada única na ordem do documento; fatia nova, entrada nunca mutada. Cinco re
 
 **keywords:** fonte, tamanho, tipografia, rPr, rFonts, sz, szCs, meio-ponto, run, XML
 
+- `backend/internal/infra/ooxml/numeracao.go` — `aplicarNumeracaoPagina`: cabeçalho com campo PAGE quando o perfil declara `pagina.numeracao`; parte nova no pacote (`adicionarParte`).
 - `backend/internal/infra/ooxml/ordem.go` — `normalizarOrdemPropriedades`: põe `pPr`/`rPr` dos alvos na ordem do schema antes dos mutadores.
 - `backend/internal/infra/ooxml/tipografia.go` — `Documento.AplicarTipografia`: fonte e tamanho diretos em runs de texto, seleção ordinal, CT_RPr, rejeição de wrappers/temas/estrutura ambígua, edição lexical atômica.
 - `backend/internal/domain/ruleset/definicao.go` — `ValidarFonteCorpo` e `ValidarTamanhoCorpoPT`, usados por `Corpo.validar`; `domain/vo/unidades.go` converte pontos para meios-pontos.
