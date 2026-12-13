@@ -61,12 +61,17 @@ export function PreviewDeDocumento({ documentoId, temPreview }: PreviewDeDocumen
     return <p className="text-sm text-slate-500">Carregando pré-visualização…</p>
   }
 
+  return <QuadroDePdf url={data.url} titulo="Pré-visualização do documento" />
+}
+
+/** PDF embutido, exibido pelo leitor do próprio navegador. */
+export function QuadroDePdf({ url, titulo }: { url: string; titulo: string }) {
   return (
     // Regra desligada só aqui; o motivo está no comentário dentro do elemento.
     // oxlint-disable-next-line react/iframe-missing-sandbox
     <iframe
-      title="Pré-visualização do documento"
-      src={data.url}
+      title={titulo}
+      src={url}
       // SEM sandbox, de propósito: o Chromium não abre o leitor de PDF num
       // iframe com sandbox e o quadro fica em branco (medido em 13/12/2026).
       // O que se embute é um PDF gerado pelo nosso conversor, com Content-Type

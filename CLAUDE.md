@@ -112,6 +112,9 @@ uma cópia do documento e não contém estilo.
     vierem prontos de outra sessão, `validador` e `seguranca` os auditam **antes**
     de o `codador` escrever qualquer linha contra eles.
 
+14. **Toda tela do `frontend/` segue `docs/criterios-frontend.md`** (acessibilidade,
+    estados de tela, leis de UX e movimento). Leia antes de criar ou mudar tela.
+
 ## Testes (TDD)
 
 Teste primeiro. Quatro camadas:

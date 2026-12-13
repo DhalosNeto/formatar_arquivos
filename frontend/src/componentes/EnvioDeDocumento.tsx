@@ -6,6 +6,8 @@ import { ErroDaApi } from '../api/cliente'
 
 interface EnvioDeDocumentoProps {
   onEnviado: (documento: DocumentoEnviado) => void
+  /** Já há um documento na tela: a zona vira um botão de troca. */
+  compacto?: boolean
 }
 
 /**
@@ -16,7 +18,7 @@ interface EnvioDeDocumentoProps {
  * tabulação e do leitor de tela, e é o <label> associado a ele que faz a zona
  * inteira funcionar no clique sem precisar de onClick nenhum.
  */
-export function EnvioDeDocumento({ onEnviado }: EnvioDeDocumentoProps) {
+export function EnvioDeDocumento({ onEnviado, compacto = false }: EnvioDeDocumentoProps) {
   const [erroDeExtensao, setErroDeExtensao] = useState<string | null>(null)
   const [arrastando, setArrastando] = useState(false)
   const clienteDeConsultas = useQueryClient()
@@ -66,8 +68,8 @@ export function EnvioDeDocumento({ onEnviado }: EnvioDeDocumentoProps) {
   }
 
   const moldura = arrastando
-    ? 'border-sky-500 bg-sky-50'
-    : 'border-slate-300 bg-white hover:border-sky-400 hover:bg-slate-50'
+    ? 'border-indigo-700 bg-indigo-50'
+    : 'border-slate-400 bg-white hover:border-indigo-700 hover:bg-indigo-50'
 
   return (
     <div className="space-y-3">
@@ -77,10 +79,11 @@ export function EnvioDeDocumento({ onEnviado }: EnvioDeDocumentoProps) {
         onDrop={aoSoltar}
         onDragOver={aoArrastarSobre}
         onDragLeave={() => setArrastando(false)}
-        className={`flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-14 text-center transition-colors focus-within:ring-2 focus-within:ring-sky-500 focus-within:ring-offset-2 ${moldura} ${
+        className={`flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed text-center transition-colors focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-indigo-700 ${compacto ? 'min-h-11 px-4 py-3' : 'px-6 py-14'} ${moldura} ${
           mutacao.isPending ? 'pointer-events-none opacity-60' : ''
         }`}
       >
+        {!compacto && (
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
@@ -95,11 +98,20 @@ export function EnvioDeDocumento({ onEnviado }: EnvioDeDocumentoProps) {
             d="M12 16.5V6m0 0L8.25 9.75M12 6l3.75 3.75M3 16.5v1.875A2.625 2.625 0 005.625 21h12.75A2.625 2.625 0 0021 18.375V16.5"
           />
         </svg>
+        )}
 
-        <span className="text-lg font-medium text-slate-800">
-          Arraste seu artigo aqui ou clique para selecionar arquivo
-        </span>
-        <span className="text-sm text-slate-500">Documento do Word (.docx) de até 25 MB</span>
+        {compacto ? (
+          <span className="text-sm font-semibold text-slate-800">
+            Trocar arquivo: arraste ou clique para selecionar arquivo
+          </span>
+        ) : (
+          <>
+            <span className="text-lg font-medium text-slate-800">
+              Arraste seu artigo aqui ou clique para selecionar arquivo
+            </span>
+            <span className="text-sm text-slate-600">Documento do Word (.docx) de até 25 MB</span>
+          </>
+        )}
 
         <input
           id="arquivo-do-documento"
@@ -118,7 +130,7 @@ export function EnvioDeDocumento({ onEnviado }: EnvioDeDocumentoProps) {
       )}
 
       {mutacao.isPending && (
-        <p className="text-sm text-slate-600">Enviando e gerando a pré-visualização…</p>
+        <p role="status" className="text-sm text-slate-600">Enviando e gerando a pré-visualização…</p>
       )}
 
       {mutacao.isError && (

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup — Formatador Acadêmico</title>
+<style>
+:root{--tinta:#0f172a;--suave:#475569;--linha:#e2e8f0;--fundo:#f8fafc;--cor:#4338ca;--cor-fraca:#eef2ff;--erro:#b91c1c;--ok:#166534}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--tinta);background:var(--fundo)}
+header,main{max-width:1080px;margin:auto;padding:20px}
+h1{margin:0;font-size:1.5rem}h2{font-size:1.05rem;margin:0 0 12px}p{margin:4px 0;color:var(--suave)}
+button,.botao{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--linha);background:#fff;color:var(--tinta);font:inherit;font-weight:600;cursor:pointer;transition:transform .15s ease-in-out,background .15s ease-in-out}
+button:active{transform:scale(.97)}.principal{background:var(--cor);border-color:var(--cor);color:#fff;width:100%}
+:focus-visible{outline:3px solid var(--cor);outline-offset:2px}
+ol.passos{display:flex;gap:8px;list-style:none;padding:0;margin:16px 0}
+.passos li{flex:1;border-top:4px solid var(--linha);padding-top:8px;color:var(--suave);font-weight:600;font-size:.9rem}
+.passos li.feito{border-color:var(--ok);color:var(--ok)}.passos li.atual{border-color:var(--cor);color:var(--cor)}
+.grade{display:grid;gap:20px;grid-template-columns:minmax(0,24rem) minmax(0,1fr)}
+.cartao{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:20px;margin-bottom:16px}
+.soltar{border:2px dashed #94a3b8;border-radius:14px;padding:36px 16px;text-align:center;background:#fff}
+.perfil{display:flex;gap:12px;border:1px solid var(--linha);border-radius:10px;padding:12px;margin-bottom:8px;min-height:44px;cursor:pointer}
+.perfil:has(input:checked){border-color:var(--cor);background:var(--cor-fraca)}
+.perfil input{width:20px;height:20px;accent-color:var(--cor)}
+ul.lista{padding-left:20px;margin:6px 0}
+.folha{background:#fff;aspect-ratio:21/29.7;max-height:70vh;margin:auto;box-shadow:0 8px 30px #0f172a1f;padding:9% 8%;position:relative}
+.folha i{display:block;height:7px;background:#cbd5e1;border-radius:4px;margin:11px 0}.folha i:nth-child(4n){width:62%}
+.folha span{position:absolute;top:4%;right:8%;font-size:.75rem;color:var(--suave)}
+.barra{height:8px;border-radius:8px;background:var(--linha);overflow:hidden}.barra b{display:block;height:100%;width:40%;background:var(--cor);animation:anda 1.2s ease-in-out infinite}
+@keyframes anda{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+.entra{animation:entra .25s cubic-bezier(.2,.8,.2,1)}@keyframes entra{from{opacity:0;transform:translateY(8px)}}
+.erro{border-color:var(--erro)}.erro h2{color:var(--erro)}
+nav.demo{display:flex;flex-wrap:wrap;gap:8px;border-top:1px dashed #94a3b8;padding-top:12px;margin-top:24px}
+[data-estado]{display:none}
+@media(max-width:760px){.grade{grid-template-columns:1fr}.acao{position:sticky;bottom:0;background:var(--fundo);padding:12px 0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Formatador Acadêmico</h1><p>Envie o artigo, escolha a revista, baixe formatado. O texto não muda.</p>
+<ol class="passos" aria-label="Etapas"><li>1. Arquivo</li><li>2. Revista ou norma</li><li>3. Conferir e baixar</li></ol></header>
+<main aria-live="polite">
+<section data-estado="vazio" class="entra"><div class="soltar"><h2>Arraste seu artigo aqui</h2><p>Word (.docx) de até 25 MB</p><p><button class="principal" style="width:auto">Escolher arquivo</button></p></div></section>
+
+<section data-estado="escolher" class="grade entra"><div>
+ <div class="cartao"><h2>artigo.docx</h2><p>5 páginas · enviado</p><button>Trocar arquivo</button></div>
+ <div class="cartao"><h2>Para onde vai o artigo?</h2>
+  <label class="perfil"><input type="radio" name="p" checked><span><strong>ABNT NBR 14724</strong><p>Margens 3/2 cm, 1,5, numeração</p></span></label>
+  <label class="perfil"><input type="radio" name="p"><span><strong>Revista Perspectiva (UFSC)</strong><p>Exemplo: ainda não cadastrada</p></span></label></div>
+ <div class="acao"><button class="principal">Formatar</button></div></div>
+ <div><div class="folha" role="img" aria-label="Pré-visualização da primeira página do artigo"><span>1</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></section>
+
+<section data-estado="carregando" class="entra"><div class="cartao"><h2>Formatando…</h2><p>Analisado. Aplicando margens e espaçamento.</p><div class="barra" role="progressbar" aria-label="Formatando"><b></b></div></div></section>
+
+<section data-estado="pronto" class="grade entra"><div>
+ <div class="cartao"><h2>Pronto</h2><p><strong>Aplicado</strong></p><ul class="lista"><li>Margens e tamanho A4</li><li>Entrelinha 1,5 e citações simples</li><li>Numeração de página</li></ul>
+  <p><strong>Confira você</strong></p><ul class="lista"><li>Citações e referências</li><li>Capa: saiu numerada</li></ul></div>
+ <div class="acao"><button class="principal">Baixar DOCX</button><p></p><button style="width:100%">Abrir PDF</button></div></div>
+ <div><div class="folha" role="img" aria-label="Pré-visualização do artigo formatado"><span>1</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></section>
+
+<section data-estado="erro" class="entra"><div class="cartao erro" role="alert"><h2>Não foi possível formatar</h2><p>Seu arquivo continua salvo. Tente de novo; se repetir, salve-o outra vez no Word como .docx e reenvie.</p><p><button class="principal" style="width:auto">Tentar de novo</button></p></div></section>
+
+<nav class="demo" aria-label="Estados do mockup"><p>Ver estado:</p><button data-ir="vazio">Vazio</button><button data-ir="escolher">Escolher</button><button data-ir="carregando">Carregando</button><button data-ir="pronto">Pronto</button><button data-ir="erro">Erro</button></nav>
+</main>
+<script>
+const passo={vazio:0,escolher:1,carregando:1,pronto:2,erro:1};
+function ir(e){document.querySelectorAll('[data-estado]').forEach(s=>s.style.display=s.dataset.estado===e?'':'none');
+document.querySelectorAll('[data-estado="'+e+'"]').forEach(s=>s.style.display=s.classList.contains('grade')?'grid':'block');
+document.querySelectorAll('.passos li').forEach((li,i)=>li.className=i<passo[e]?'feito':i===passo[e]?'atual':'')}
+document.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>ir(b.dataset.ir));ir('escolher')
+</script>
+</body></html>
