@@ -2,6 +2,7 @@ package ooxml
 
 import (
 	"maps"
+	"slices"
 
 	"github.com/daniel-halos/formatador/internal/domain/formatador"
 	"github.com/daniel-halos/formatador/internal/infra/errors"
@@ -44,6 +45,13 @@ func (documento *Documento) AplicarPlano(plano formatador.Plano, ausentes Margen
 
 	referencias := plano.ReferenciasCorpo
 	corpo := plano.Corpo
+	alvos := slices.Clone(referencias)
+	for _, grupo := range plano.EntrelinhaPorPapel {
+		alvos = append(alvos, grupo.Referencias...)
+	}
+	if err := copia.normalizarOrdemPropriedades(alvos); err != nil {
+		return err
+	}
 	// Campo nil é norma silente: o mutador é PULADO e aquele aspecto do
 	// documento sai preservado byte a byte, o que é o espírito do ADR 0001.
 	// Pular não é falha. Página e entrelinha são normativas e obrigatórias no

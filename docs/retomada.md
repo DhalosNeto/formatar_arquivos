@@ -1,5 +1,14 @@
 # Retomada
 
+## Checkpoint 13/12/2026 — propriedades fora de ordem
+
+Branch `f3-ordem-propriedades`. `infra/ooxml/ordem.go`: `AplicarPlano` reordena
+`pPr`/`rPr` dos paragrafos alvo antes dos mutadores; desconhecido, repetido, outro
+namespace e texto solto seguem recusados. Encerra o achado do
+`artigo-desformatado.docx`. Medido: `go test ./internal/...` ok; no compose, analisar
+e formatar a fixture concluiu (DOCX 5547, PDF 106894). Sem revisao independente.
+Nao conferido: abrir o DOCX no Word.
+
 ## Checkpoint 13/12/2026 — tela de formatação
 
 Branch `f3-tela-formatacao`. `GET /v1/rulesets` (ultima versao ativa de cada

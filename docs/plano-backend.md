@@ -251,7 +251,8 @@ para left/right/center/both na infraestrutura. Sem mexer no contrato YAML/JSON.
 
 Somente `w:jc` direto é alterado/criado; `pPr` ausente é criado primeiro.
 Filhos de propriedades desconhecidos, duplicados ou fora de ordem nos alvos são
-recusados. Texto, estilos nomeados, histórico, parágrafos fora da seleção e partes
+recusados. (Desde 13/12/2026, `AplicarPlano` reordena antes os `pPr`/`rPr` dos
+alvos; só a ordem é tolerada.) Texto, estilos nomeados, histórico, parágrafos fora da seleção e partes
 não-alvo ficam intactos. Não implementa entrelinha/recuo/fonte nem avaliação global
 de herança; o alinhamento direto tem sua semântica própria.
 Preservar limites do parser e verificar expansão antes de montar o buffer final.
