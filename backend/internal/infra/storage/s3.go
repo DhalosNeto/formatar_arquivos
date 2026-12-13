@@ -59,6 +59,9 @@ func NovoClienteS3(_ context.Context, cfg config.Storage) (*ClienteS3, error) {
 	if !enderecoValido(cfg.Endpoint) {
 		invalidos.Acrescentar("endpoint", "precisa ser uma URL http ou https")
 	}
+	if cfg.EndpointPublico != "" && !enderecoValido(cfg.EndpointPublico) {
+		invalidos.Acrescentar("endpoint_publico", "precisa ser uma URL http ou https")
+	}
 	if invalidos.TemCampos() {
 		return nil, invalidos
 	}
@@ -87,10 +90,22 @@ func NovoClienteS3(_ context.Context, cfg config.Storage) (*ClienteS3, error) {
 
 	return &ClienteS3{
 		s3:        cliente,
-		assinador: s3.NewPresignClient(cliente),
+		assinador: novoAssinador(cliente, cfg.EndpointPublico),
 		enviador:  enviador,
 		bucket:    cfg.Bucket,
 	}, nil
+}
+
+// novoAssinador assina com o endereço público quando há um. A assinatura cobre o
+// host, então trocar o texto da URL depois a invalidaria. Assinar não faz rede:
+// o processo não precisa alcançar esse endereço.
+func novoAssinador(cliente *s3.Client, endpointPublico string) *s3.PresignClient {
+	if endpointPublico == "" {
+		return s3.NewPresignClient(cliente)
+	}
+	return s3.NewPresignClient(cliente, s3.WithPresignClientFromClientOptions(func(o *s3.Options) {
+		o.BaseEndpoint = aws.String(endpointPublico)
+	}))
 }
 
 // enderecoValido exige esquema http/https e host preenchido. url.Parse

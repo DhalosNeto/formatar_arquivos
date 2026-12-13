@@ -155,10 +155,9 @@ storage (S3), **não** para a API.
 
 Duas consequências práticas:
 
-1. O host da URL precisa ser acessível ao navegador, e os cabeçalhos precisam
-   permitir a exibição. No compose, `STORAGE_ENDPOINT=http://s3:9000` também
-   é usado na assinatura: esse nome interno pode não resolver no browser.
-   É risco inferido do código, não falha reproduzida por E2E nesta revisão.
+1. O host da URL é o de `STORAGE_ENDPOINT_PUBLICO` (ou, vazio, o de
+   `STORAGE_ENDPOINT`), e precisa ser acessível ao navegador. No compose é
+   `http://127.0.0.1:9000`, válido só na própria máquina.
 2. Ela expira. Não guarde em cache de longa duração nem em estado persistente;
    busque de novo quando precisar.
 

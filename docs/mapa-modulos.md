@@ -195,7 +195,7 @@ por `io.LimitReader`, compartilhado pelos três chamadores.
 - `cmd/api/main.go` monta Postgres, storage, conversor, serviço de documentos, criação de jobs e `ServicoAnalise`; registra saúde e documentos (incluindo análise/estrutura), com verificadores de Postgres, storage e `pdfconv`.
 - `cmd/worker/main.go` monta gerenciador, storage, conversor, executor e finalizador; chama `fila.Laco.Executar`. A análise enfileira jobs; o upload mantém preview síncrono (ver `MOD: fila-worker`).
 - **Provado rodando**: `/v1/prontidao` devolve 200 com tudo de pé e 503 sem vazar nada com o storage derrubado (medido com MinIO, antes da troca)
-- ⚠️ Compose usa `http://s3:9000` também para assinar URLs: risco de host inacessível ao browser, inferido do código, sem teste E2E nesta revisão.
+- URLs assinadas usam `STORAGE_ENDPOINT_PUBLICO` quando definido (`novoAssinador` em `s3.go`); leitura e escrita seguem em `STORAGE_ENDPOINT`.
 
 ## MOD: migrations ✅
 **keywords:** migration, goose, schema, 00001, 00002, 00003, sessao_id, chave_idempotencia
