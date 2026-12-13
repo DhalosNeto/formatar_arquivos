@@ -11,7 +11,7 @@ services:
       AMBIENTE: desenvolvimento
       NIVEL_LOG: debug
       POSTGRES_DSN: postgres://formatador:formatador@postgres:5432/formatador?sslmode=disable
-      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_ENDPOINT: http://s3:9000
       STORAGE_BUCKET: documentos
       STORAGE_ACCESS_KEY: minioadmin
       STORAGE_SECRET_KEY: minioadmin
@@ -24,7 +24,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      minio:
+      s3:
         condition: service_healthy
       libreoffice:
         condition: service_healthy
@@ -40,7 +40,7 @@ services:
       AMBIENTE: desenvolvimento
       NIVEL_LOG: debug
       POSTGRES_DSN: postgres://formatador:formatador@postgres:5432/formatador?sslmode=disable
-      STORAGE_ENDPOINT: http://minio:9000
+      STORAGE_ENDPOINT: http://s3:9000
       STORAGE_BUCKET: documentos
       STORAGE_ACCESS_KEY: minioadmin
       STORAGE_SECRET_KEY: minioadmin
@@ -56,7 +56,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      minio:
+      s3:
         condition: service_healthy
       libreoffice:
         condition: service_healthy
@@ -91,35 +91,31 @@ services:
       timeout: 3s
       retries: 10
 
-  minio:
-    image: quay.io/minio/minio:latest
-    command: server /dados --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+  # Armazenamento compatível com S3 (SeaweedFS; as imagens da MinIO deixaram de
+  # aceitar pull anônimo). Só a porta S3 é publicada, e só em localhost: master e
+  # filer não têm autenticação e ficam na rede interna do compose.
+  s3:
+    image: docker.io/chrislusf/seaweedfs@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: ["server", "-dir=/data", "-s3", "-s3.port=9000", "-s3.config=/etc/seaweedfs/s3.json"]
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
     volumes:
-      - minio_dados:/dados
+      - s3_dados:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9000/healthz"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 20
 
+  # Sem acesso anônimo: s3.json só declara a identidade de desenvolvimento.
   criar-buckets:
-    image: quay.io/minio/mc:latest
+    image: docker.io/chrislusf/seaweedfs@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
     depends_on:
-      minio:
+      s3:
         condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 minioadmin minioadmin &&
-      mc mb --ignore-existing local/documentos &&
-      mc anonymous set none local/documentos &&
-      echo 'bucket documentos pronto (sem acesso anônimo)'
-      "
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["echo 's3.bucket.create -name documentos' | weed shell -master=s3:9333 -filer=s3:8888"]
 
   # Conversão DOCX -> PDF. Sidecar próprio, não imagem de terceiro: ver
   # deploy/Dockerfile.libreoffice para o contrato HTTP e o porquê da troca.
@@ -135,7 +131,7 @@ services:
   # LibreOffice tenta buscar ao renderizar — é vetor de SSRF e de
   # exfiltração do conteúdo do documento. Sem rota de saída, a busca falha.
   # api e worker ficam nas DUAS redes: perderiam o sidecar se ficassem só na
-  # padrão, e perderiam Postgres/MinIO/Jaeger se ficassem só na isolada.
+  # padrão, e perderiam Postgres/S3/Jaeger se ficassem só na isolada.
   libreoffice:
     build:
       context: ..
@@ -210,5 +206,5 @@ networks:
 
 volumes:
   postgres_dados:
-  minio_dados:
+  s3_dados:
   grafana_dados:

@@ -151,12 +151,12 @@ Metadados de um documento. **200** com o mesmo formato. **404** se não existe o
 ```
 
 URL pré-assinada, **somente GET**, válida por 15 minutos. Aponta direto para o
-storage (MinIO/S3), **não** para a API.
+storage (S3), **não** para a API.
 
 Duas consequências práticas:
 
 1. O host da URL precisa ser acessível ao navegador, e os cabeçalhos precisam
-   permitir a exibição. No compose, `STORAGE_ENDPOINT=http://minio:9000` também
+   permitir a exibição. No compose, `STORAGE_ENDPOINT=http://s3:9000` também
    é usado na assinatura: esse nome interno pode não resolver no browser.
    É risco inferido do código, não falha reproduzida por E2E nesta revisão.
 2. Ela expira. Não guarde em cache de longa duração nem em estado persistente;
@@ -418,11 +418,11 @@ O `plano-backend.md` tem a ordem e o que cada fase passa a expor.
 ## Rodando o backend localmente
 
 ```bash
-make up          # postgres, minio, sidecar de conversão, api e worker
+make up          # postgres, s3, sidecar de conversão, api e worker
 make migrar      # aplica as migrations
 ```
 
-Sem containers, só a API (exige Postgres, MinIO e o sidecar de pé):
+Sem containers, só a API (exige Postgres, um S3 e o sidecar de pé):
 
 ```bash
 cd backend && POSTGRES_DSN=... STORAGE_ENDPOINT=... CONVERSOR_URL=... go run ./cmd/api

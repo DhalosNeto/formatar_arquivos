@@ -1,5 +1,19 @@
 # Retomada
 
+## Checkpoint 13/12/2026 — MinIO trocada por SeaweedFS
+
+Compose (servico `s3`, imagem por digest, `deploy/seaweedfs/s3.json`) e harness de storage. Medido em 13/12: `go test -tags=integration ./internal/infra/storage` todos PASS (inclui bucket nao publico); compose do repo: prontidao 200, anonimo 403, upload, analisar, formatar v2, download e preview PDF ok. Volume antigo `minio_dados` nao e migrado. Comentarios de s3.go ainda citam MinIO ao explicar checksum/path style.
+
+## Checkpoint 13/12/2026 — ponta a ponta pela API com o v2: PASSOU
+
+Ambiente compose com SeaweedFS no lugar do MinIO (override temporario, fora do repo). Migrations, seed de v1 e v2, upload, analisar, formatar (v2), download: tudo ok. No DOCX baixado: citacao 240, 17 paragrafos de corpo 360, margens 3/2 cm, texto identico, so document.xml mudou. POST analisar apos concluida criou job novo; GET de job sem cookie deu 404. Volumes removidos ao fim. **Nao coberto:** PDF do formatado (a API entrega so DOCX), reenfileirar de job falhado (coberto pela integracao), frontend.
+
+## Checkpoint 13/12/2026 — ponta a ponta do v2 (so o motor)
+
+`artigo-real-libreoffice.docx` + um paragrafo `Quote`, por AnalisarEstrutura → Planejar(v2) → AplicarPlano → Salvar (teste temporario, removido): citacao 240, 17 paragrafos de corpo 360, margens 3/2 cm, texto identico, so `word/document.xml` mudou. **Nao coberto:** HTTP, worker, storage, PDF, seed no banco.
+
+**Achados:** (1) `make up` nao sobe em maquina limpa: `minio/minio` e `minio/mc` recusam pull anonimo (Docker Hub e quay.io, inclusive o digest do s3_integration_test). (2) `testdata/artigo-desformatado.docx` e recusado pelo AplicarPlano (v1 e v2): `w:b`/`w:i` depois de `w:sz` no `rPr`; reordenando, aplica.
+
 ## Checkpoint 13/12/2026 — `abnt-14724/v2.yaml` criado
 
 Perfil v2 = v1 + espaço simples em citação, referência, legenda e nota (§5.2). Sem código de produção e sem migrar o CDM (decisão do usuário). Medido em 13/12: `gofmt` limpo, `go test ./internal/infra/ruleset ./internal/domain/...` ok, `rulesetctl validar` em container: 2 rulesets validados. **Não semeado em banco.** Débitos: TOCTOU da guarda de reenfileiramento; referência/legenda só após confirmação do dono.
