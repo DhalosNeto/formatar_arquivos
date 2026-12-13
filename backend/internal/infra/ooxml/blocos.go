@@ -292,7 +292,10 @@ const confiancaRecuoCitacao = 0.5
 // bem acima do limiar. A comparação é ESTRITA: exatamente 567 não classifica.
 const limiarRecuoCitacaoTwips = 567
 
-const prefixoEstiloSecao = "Heading"
+const (
+	prefixoEstiloSecao          = "Heading"
+	prefixoEstiloSecaoPortugues = "Ttulo"
+)
 
 // ClassificarPorEstiloDocx traduz um bloco bruto em entrada do CDM usando o
 // que o documento declara — o styleId e a forma do nó — e, só quando isso não
@@ -356,8 +359,10 @@ func papelPeloEstilo(bruto BlocoBruto) (cdm.Papel, float64, cdm.Origem) {
 // A lista é frágil por natureza, porque depende do idioma de quem salvou o
 // arquivo; o caminho robusto é o recuo (limiarRecuoCitacaoTwips).
 func papelDoEstiloNomeado(estilo string) (cdm.Papel, float64) {
+	// O LibreOffice acrescenta "user" ao styleId de título que veio do Word.
+	estilo = strings.TrimSuffix(estilo, "user")
 	switch estilo {
-	case "Title":
+	case "Title", "Ttulo":
 		return cdm.Titulo, confiancaEstiloConhecido
 	case "Normal":
 		return cdm.Paragrafo, confiancaEstiloConhecido
@@ -372,10 +377,13 @@ func papelDoEstiloNomeado(estilo string) (cdm.Papel, float64) {
 	return cdm.Paragrafo, confiancaSemEstilo
 }
 
-// nivelDeSecao lê HeadingN. Fora da faixa que cdm.Secao aceita, devolve
+// nivelDeSecao lê HeadingN e TtuloN (Word em português). Fora da faixa que cdm.Secao aceita, devolve
 // false: inventar Secao(7) produziria um bloco que o domínio recusaria.
 func nivelDeSecao(estilo string) (int, bool) {
 	sufixo, encontrado := strings.CutPrefix(estilo, prefixoEstiloSecao)
+	if !encontrado {
+		sufixo, encontrado = strings.CutPrefix(estilo, prefixoEstiloSecaoPortugues)
+	}
 	if !encontrado {
 		return 0, false
 	}

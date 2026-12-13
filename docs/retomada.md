@@ -1,5 +1,14 @@
 # Retomada
 
+## Checkpoint 13/12/2026 — titulos do Word em portugues
+
+Branch `f2-estilos-portugues`. `ooxml/blocos.go` reconhece `Ttulo` e `TtuloN`
+(com sufixo `user` do LibreOffice) alem de `Title`/`HeadingN`; encerra o achado do
+checkpoint abaixo. Medido: `go test ./internal/...` ok; no compose, o documento do
+Word saiu com os dois titulos como secao 1 e sem formato de corpo. Analise antiga
+guarda a classificacao antiga: reanalisar. Outros idiomas de Word seguem sem
+reconhecimento.
+
 ## Checkpoint 13/12/2026 — numeração de página
 
 Branch `f3-numeracao-pagina`. `pagina.numeracao` (opcional) + `abnt-14724/v3.yaml`
