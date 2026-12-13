@@ -15,6 +15,7 @@ import (
 type (
 	RulesetRepo          = rulesetrepo.RulesetRepo
 	ConsultaRulesetRepo  = rulesetrepo.ConsultaRulesetRepo
+	CatalogoRulesetRepo  = rulesetrepo.CatalogoRulesetRepo
 	DocumentoRepo        = documentorepo.DocumentoRepo
 	EstruturaRepo        = documentorepo.EstruturaRepo
 	DocumentoInternoRepo = documentorepo.DocumentoInternoRepo
@@ -33,6 +34,7 @@ type (
 type GerenciadorDados interface {
 	Rulesets() RulesetRepo
 	RulesetsConsulta() ConsultaRulesetRepo
+	RulesetsCatalogo() CatalogoRulesetRepo
 	Documentos() DocumentoRepo
 	Estruturas() EstruturaRepo
 	DocumentosInternos() DocumentoInternoRepo

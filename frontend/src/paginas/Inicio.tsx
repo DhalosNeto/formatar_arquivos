@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import type { DocumentoEnviado } from '../api/documentos'
 import { EnvioDeDocumento } from '../componentes/EnvioDeDocumento'
+import { FormatacaoDeDocumento } from '../componentes/FormatacaoDeDocumento'
 import { ListaDeDocumentos } from '../componentes/ListaDeDocumentos'
 import { PreviewDeDocumento } from '../componentes/PreviewDeDocumento'
 
@@ -28,6 +29,7 @@ export function Inicio() {
       >
         <section className="space-y-6">
           <EnvioDeDocumento onEnviado={setDocumento} />
+          {documento && <FormatacaoDeDocumento key={documento.id} documentoId={documento.id} />}
           <ListaDeDocumentos />
         </section>
 

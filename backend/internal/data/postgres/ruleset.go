@@ -191,6 +191,21 @@ func (repositorio *RepositorioRuleset) ObterPorID(ctx context.Context, id uuid.U
 	return definicao, ativo, nil
 }
 
+// ListarDisponiveis escolhe a versão mais alta ENTRE AS ATIVAS de cada slug.
+func (repositorio *RepositorioRuleset) ListarDisponiveis(ctx context.Context) ([]ruleset.Resumo, error) {
+	const consulta = `SELECT DISTINCT ON (slug) id, slug, versao, nome, coalesce(definicao->>'fonte', '')
+ FROM rulesets WHERE ativo ORDER BY slug, versao DESC`
+	linhas, err := repositorio.pool.Query(ctx, consulta)
+	if err != nil {
+		return nil, erroConsultaRuleset(ctx, err)
+	}
+	resumos, err := pgx.CollectRows(linhas, pgx.RowToStructByPos[ruleset.Resumo])
+	if err != nil {
+		return nil, erroConsultaRuleset(ctx, err)
+	}
+	return resumos, nil
+}
+
 func erroConsultaRuleset(ctx context.Context, err error) error {
 	// Contexto tem precedência: cancelamento não é ausência de linha (regra 3).
 	if erroCtx := ctx.Err(); erroCtx != nil {

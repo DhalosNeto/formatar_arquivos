@@ -1,5 +1,15 @@
 # Retomada
 
+## Checkpoint 13/12/2026 — tela de formatação
+
+Branch `f3-tela-formatacao`. `GET /v1/rulesets` (ultima versao ativa de cada
+slug) e `FormatacaoDeDocumento.tsx`: escolhe perfil, analisa so se preciso,
+formata, reenfileira job que falhou, baixa DOCX e PDF. Medido: integracao de
+data/postgres ok; `go test ./internal/application/... ./internal/rotas/...` ok;
+front lint limpo e 40 testes; compose: DOCX 200 8825 e PDF 200 107426 pela tela.
+Sem revisao independente; suite Go global e -race nao rodados neste recorte.
+Fora: escolher na lista um documento ja enviado; corrigir a estrutura na tela.
+
 ## Checkpoint 13/12/2026 — preview na tela: CORRIGIDO
 
 No navegador interno (Chromium), envio e lista funcionam e o iframe recebe a URL publica, mas fica em branco: `ERR_BLOCKED_BY_CLIENT` por causa de `sandbox="allow-same-origin"` em `PreviewDeDocumento.tsx`. Removido por decisao do usuario; conferido na tela, lint/typecheck/38 testes do front ok. Chrome/Edge/Firefox reais nao testados.
