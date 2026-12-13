@@ -30,13 +30,12 @@ const (
 	arquivoOriginalLaTeX = "original." + string(FormatoLaTeX)
 )
 
-// Nome do artefato formatado: prefixo literal, rulesetID canônico e extensão
-// fixa. A saída do motor é sempre .docx (o PDF é conversão posterior), então
-// não há parâmetro de formato — uma chave formatado-<id>.pdf seria recusada
-// por ParaChaveStorage e a falha só apareceria no download.
+// Nome dos artefatos formatados: prefixo literal, rulesetID canônico e uma de
+// duas extensões fixas. A saída do motor é o .docx; o .pdf é a conversão dele.
 const (
 	prefixoArquivoFormatado = "formatado-"
 	sufixoArquivoFormatado  = "." + string(FormatoDocx)
+	sufixoFormatadoPDF      = "." + string(FormatoPDF)
 	mensagemRulesetInvalido = "identificador do ruleset é obrigatório"
 )
 
@@ -104,6 +103,15 @@ func NovaChavePreviewPDF(documentoID uuid.UUID) (ChaveStorage, error) {
 //
 // A versão do perfil não entra: rulesetID já é único por (slug, versao).
 func NovaChaveFormatado(documentoID, rulesetID uuid.UUID) (ChaveStorage, error) {
+	return novaChaveFormatado(documentoID, rulesetID, sufixoArquivoFormatado)
+}
+
+// NovaChaveFormatadoPDF monta a chave do PDF convertido do DOCX formatado.
+func NovaChaveFormatadoPDF(documentoID, rulesetID uuid.UUID) (ChaveStorage, error) {
+	return novaChaveFormatado(documentoID, rulesetID, sufixoFormatadoPDF)
+}
+
+func novaChaveFormatado(documentoID, rulesetID uuid.UUID, sufixo string) (ChaveStorage, error) {
 	invalidos := &errors.ErroValidacao{Mensagem: mensagemChaveInvalida}
 	if documentoID == uuid.Nil {
 		invalidos.Acrescentar("documento_id", mensagemDocumentoInvalido)
@@ -115,7 +123,7 @@ func NovaChaveFormatado(documentoID, rulesetID uuid.UUID) (ChaveStorage, error) 
 		return "", invalidos
 	}
 
-	return montarChave(documentoID, prefixoArquivoFormatado+rulesetID.String()+sufixoArquivoFormatado), nil
+	return montarChave(documentoID, prefixoArquivoFormatado+rulesetID.String()+sufixo), nil
 }
 
 func montarChave(documentoID uuid.UUID, arquivo string) ChaveStorage {
@@ -155,7 +163,7 @@ func segueGramaticaCanonica(valor string) bool {
 }
 
 // ehArquivoFormatadoCanonico aceita a única forma com padrão do espaço de
-// chaves: formatado-<rulesetID>.docx. O afrouxamento é deliberado e limitado —
+// chaves: formatado-<rulesetID>.docx ou .pdf. O afrouxamento é deliberado e limitado —
 // prefixo literal, UUID em grafia canônica e extensão fixa —, e uuid.Nil é
 // recusado como no segmento do documentoID: ParaChaveStorage não pode aceitar
 // endereço que nenhum construtor produz.
@@ -165,6 +173,9 @@ func ehArquivoFormatadoCanonico(arquivo string) bool {
 		return false
 	}
 	miolo, temSufixo := strings.CutSuffix(miolo, sufixoArquivoFormatado)
+	if !temSufixo {
+		miolo, temSufixo = strings.CutSuffix(miolo, sufixoFormatadoPDF)
+	}
 	if !temSufixo {
 		return false
 	}

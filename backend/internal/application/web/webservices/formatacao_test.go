@@ -734,3 +734,47 @@ func TestFormatadoRespostaSerializaSomenteURLEExpiraEm(t *testing.T) {
 	assert.Equal(t, []string{"expira_em", "url"}, chaves,
 		"FormatadoResposta carrega SOMENTE url e expira_em, na mesma forma de PreviewResposta")
 }
+
+// url_pdf só existe quando o job concluído registrou o PDF; a chave continua
+// derivada, nunca lida do Resultado.
+func TestURLFormatadoEntregaPDFSomenteSeOJobGravouUm(t *testing.T) {
+	t.Parallel()
+	casos := []struct {
+		nome      string
+		resultado string
+		temPDF    bool
+	}{
+		{"job com pdf", `{"chave_formatado_pdf":"qualquer"}`, true},
+		{"job anterior ao pdf", `{"chave_formatado":"x"}`, false},
+		{"job sem resultado", ``, false},
+	}
+	for _, caso := range casos {
+		t.Run(caso.nome, func(t *testing.T) {
+			t.Parallel()
+			pilha := novaPilhaFormatacao(t)
+			dono := donoDeTeste(t)
+			documento := documentoFormatavelDeTeste(t, dono)
+			documento.Status = entity.StatusFormatado
+			pilha.plantar(documento)
+			ruleset := uuid.New()
+			job := jobDeFormatacao(documento.ID, ruleset, jobentity.StatusConcluido, time.Now().UTC())
+			job.Resultado = []byte(caso.resultado)
+			pilha.consultas.planejar(documento.ID, job)
+			pilha.armazenador.retorno = "https://storage.exemplo/assinada"
+
+			resposta, err := pilha.servico.URLFormatado(context.Background(), dono, documento.ID, ruleset)
+
+			require.NoError(t, err)
+			if !caso.temPDF {
+				assert.Empty(t, resposta.URLPDF)
+				assert.Equal(t, 1, pilha.armazenador.chamadas)
+				return
+			}
+			chave, err := vo.NovaChaveFormatadoPDF(documento.ID, ruleset)
+			require.NoError(t, err)
+			assert.Equal(t, chave, pilha.armazenador.chave, "a última assinatura é a do PDF, com chave derivada")
+			assert.Equal(t, "https://storage.exemplo/assinada", resposta.URLPDF)
+			assert.Equal(t, 2, pilha.armazenador.chamadas)
+		})
+	}
+}

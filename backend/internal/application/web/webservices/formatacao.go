@@ -2,6 +2,7 @@ package webservices
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -138,9 +139,9 @@ func chaveIdempotenciaFormatacao(documentoID, rulesetID uuid.UUID) uuid.UUID {
 //
 // A chave é DERIVADA de (documentoID, rulesetID), nunca lida do Resultado do
 // job: o esquema é determinístico e parsear metadado interno na camada de
-// aplicação é classe de bug que não precisa existir. TETO: se o esquema de
-// chave mudar, artefatos antigos ficam inalcançáveis, porque o Resultado
-// deixou de ser consultado.
+// aplicação é classe de bug que não precisa existir. Do Resultado só se lê se
+// houve PDF (gravouPDF). TETO: se o esquema de chave mudar, artefatos antigos
+// ficam inalcançáveis.
 func (s *ServicoFormatacao) URLFormatado(
 	ctx context.Context,
 	dono vo.Dono,
@@ -153,7 +154,8 @@ func (s *ServicoFormatacao) URLFormatado(
 	if err != nil {
 		return webmodel.FormatadoResposta{}, err
 	}
-	if !temFormatacaoConcluida(jobs, rulesetID) {
+	concluido, temConcluido := formatacaoConcluida(jobs, rulesetID)
+	if !temConcluido {
 		return webmodel.FormatadoResposta{}, errors.NovoErroConflito(mensagemSemFormatado)
 	}
 
@@ -166,20 +168,41 @@ func (s *ServicoFormatacao) URLFormatado(
 	if err != nil {
 		return webmodel.FormatadoResposta{}, errors.Envolver(err, "gerar url do formatado")
 	}
-	return webmodel.FormatadoResposta{URL: url, ExpiraEm: time.Now().Add(validadePadraoPreviewURL)}, nil
+	resposta := webmodel.FormatadoResposta{URL: url, ExpiraEm: time.Now().Add(validadePadraoPreviewURL)}
+	if !gravouPDF(concluido) {
+		return resposta, nil
+	}
+	chavePDF, err := vo.NovaChaveFormatadoPDF(documentoID, rulesetID)
+	if err != nil {
+		return webmodel.FormatadoResposta{}, err
+	}
+	resposta.URLPDF, err = s.armazenador.URLPreAssinada(ctx, chavePDF, validadePadraoPreviewURL)
+	if err != nil {
+		return webmodel.FormatadoResposta{}, errors.Envolver(err, "gerar url do pdf formatado")
+	}
+	return resposta, nil
 }
 
-// temFormatacaoConcluida seleciona em Go por TIPO, STATUS e PERFIL sobre a
+// gravouPDF usa o Resultado só como sinal de existência: a chave continua
+// derivada dos ids, nunca lida dele.
+func gravouPDF(job jobentity.Job) bool {
+	var resultado struct {
+		ChaveFormatadoPDF string `json:"chave_formatado_pdf"`
+	}
+	return json.Unmarshal(job.Resultado, &resultado) == nil && resultado.ChaveFormatadoPDF != ""
+}
+
+// formatacaoConcluida seleciona em Go por TIPO, STATUS e PERFIL sobre a
 // lista já escopada ao dono pelo SQL. Nenhum dos três é fronteira de
 // autorização; comparar DONO aqui seria, e é proibido.
-func temFormatacaoConcluida(jobs []jobentity.Job, rulesetID uuid.UUID) bool {
+func formatacaoConcluida(jobs []jobentity.Job, rulesetID uuid.UUID) (jobentity.Job, bool) {
 	for _, job := range jobs {
 		if job.Tipo != jobentity.TipoFormatar || job.Status != jobentity.StatusConcluido {
 			continue
 		}
 		if job.RulesetID != nil && *job.RulesetID == rulesetID {
-			return true
+			return job, true
 		}
 	}
-	return false
+	return jobentity.Job{}, false
 }

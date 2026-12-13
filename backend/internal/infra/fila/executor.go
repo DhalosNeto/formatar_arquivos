@@ -55,9 +55,10 @@ type resultadoAnalisar struct {
 // onde o artefato ficou e sob qual perfil, nunca conteúdo do documento
 // (CLAUDE.md, regra 7). Os nomes seguem o precedente de "chave_preview_pdf".
 type resultadoFormatar struct {
-	ChaveFormatado string `json:"chave_formatado"`
-	RulesetSlug    string `json:"ruleset_slug"`
-	RulesetVersao  int    `json:"ruleset_versao"`
+	ChaveFormatado    string `json:"chave_formatado"`
+	ChaveFormatadoPDF string `json:"chave_formatado_pdf"`
+	RulesetSlug       string `json:"ruleset_slug"`
+	RulesetVersao     int    `json:"ruleset_versao"`
 }
 
 // Mensagens fixas das recusas do branch de formatação: nunca citam conteúdo
@@ -396,8 +397,21 @@ func (e *ExecutorDocumento) aplicarFormatacao(
 	if err != nil {
 		return nil, errors.Envolver(err, "montar chave do documento formatado")
 	}
+	chavePDF, err := vo.NovaChaveFormatadoPDF(documento.ID, *job.RulesetID)
+	if err != nil {
+		return nil, errors.Envolver(err, "montar chave do pdf formatado")
+	}
+	// Converte ANTES de gravar: falha de conversão não deixa artefato pela
+	// metade, e o PDF sai exatamente dos bytes do DOCX que será gravado.
+	pdf, err := e.conversor.ConverterParaPDF(ctx, formatado.Bytes())
+	if err != nil {
+		return nil, errors.Envolver(err, "converter documento formatado em pdf")
+	}
 	if err := e.armazenador.Salvar(ctx, chave, bytes.NewReader(formatado.Bytes()), int64(formatado.Len()), vo.MIMEDocx); err != nil {
 		return nil, errors.Envolver(err, "salvar documento formatado")
+	}
+	if err := e.armazenador.Salvar(ctx, chavePDF, bytes.NewReader(pdf), int64(len(pdf)), vo.MIMEPDF); err != nil {
+		return nil, errors.Envolver(err, "salvar pdf formatado")
 	}
 
 	// Único ponto de inconsistência storage-banco do fluxo: se concluir
@@ -408,9 +422,10 @@ func (e *ExecutorDocumento) aplicarFormatacao(
 	}
 
 	resultado, err := json.Marshal(resultadoFormatar{
-		ChaveFormatado: chave.String(),
-		RulesetSlug:    definicao.Slug,
-		RulesetVersao:  definicao.Versao,
+		ChaveFormatado:    chave.String(),
+		ChaveFormatadoPDF: chavePDF.String(),
+		RulesetSlug:       definicao.Slug,
+		RulesetVersao:     definicao.Versao,
 	})
 	if err != nil {
 		return nil, errors.Envolver(err, "montar resultado do job de formatação")

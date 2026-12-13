@@ -401,7 +401,7 @@ func TestParaChaveStorageAceitaOFormatadoERecusaNearMisses(t *testing.T) {
 		{nome: "sem o separador do prefixo", valor: prefixoDoc + "formatado" + perfil.String() + ".docx"},
 		{nome: "prefixo no feminino", valor: prefixoDoc + "formatada-" + perfil.String() + ".docx"},
 		{nome: "prefixo com sublinhado", valor: prefixoDoc + "formatado_" + perfil.String() + ".docx"},
-		{nome: "extensão pdf", valor: prefixoDoc + "formatado-" + perfil.String() + ".pdf"},
+		{nome: "extensão odt", valor: prefixoDoc + "formatado-" + perfil.String() + ".odt"},
 		{nome: "extensão tex", valor: prefixoDoc + "formatado-" + perfil.String() + ".tex"},
 		{nome: "sem extensão", valor: prefixoDoc + "formatado-" + perfil.String()},
 		{nome: "quatro segmentos com o formatado no fim", valor: prefixoDoc + "v2/formatado-" + perfil.String() + ".docx"},

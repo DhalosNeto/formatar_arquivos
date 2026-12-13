@@ -292,10 +292,11 @@ type chamadaSalvarExecutor struct {
 }
 
 type armazenadorExecutorFake struct {
-	conteudo   []byte
-	erroObter  error
-	erroSalvar error
-	salvos     []chamadaSalvarExecutor
+	erroSalvarPDF error
+	conteudo      []byte
+	erroObter     error
+	erroSalvar    error
+	salvos        []chamadaSalvarExecutor
 	// obtencoes existe para A6: "nada é baixado" precisa de contador, porque
 	// um Obter que falha e um Obter que nunca aconteceu são indistinguíveis
 	// pelo erro devolvido.
@@ -317,6 +318,9 @@ func (a *armazenadorExecutorFake) Salvar(_ context.Context, chave vo.ChaveStorag
 	}
 	if a.erroSalvar != nil {
 		return a.erroSalvar
+	}
+	if contentType == vo.MIMEPDF && a.erroSalvarPDF != nil {
+		return a.erroSalvarPDF
 	}
 	a.salvos = append(a.salvos, chamadaSalvarExecutor{chave: chave, conteudo: dados, contentType: contentType})
 	return nil
@@ -762,6 +766,15 @@ func documentoFormatavelExecutor(t *testing.T, status documentoentity.Status, cd
 	documento := documentoDeTesteExecutor(t, status)
 	documento.CDM = cdmPersistido
 	return documento
+}
+
+func executorFormatarComConversor(t *testing.T, repo repository.DocumentoInternoRepo, armazenador ArmazenadorObjetos, conversor ConversorPDF) *ExecutorDocumento {
+	t.Helper()
+	servico, err := processamento.NovoServicoInterno(repo)
+	require.NoError(t, err)
+	executor, err := NovoExecutorDocumento(servico, armazenador, conversor, rulesetsAtivoExecutor(), log.Novo("debug", io.Discard))
+	require.NoError(t, err)
+	return executor
 }
 
 func executorFormatarDeTeste(
@@ -1268,7 +1281,7 @@ func TestExecutarFormatarFelizSalvaArtefatoComAsSeisPropriedades(t *testing.T) {
 
 	chaveEsperada, err := vo.NovaChaveFormatado(documento.ID, *rulesetID)
 	require.NoError(t, err)
-	require.Len(t, armazenador.salvos, 1, "A7: exatamente um artefato salvo")
+	require.Len(t, armazenador.salvos, 2, "A7: DOCX e PDF")
 	assert.Equal(t, chaveEsperada, armazenador.salvos[0].chave, "A7: a chave é a de NovaChaveFormatado")
 	assert.Equal(t, vo.MIMEDocx, armazenador.salvos[0].contentType, "A7: MIME de DOCX")
 
@@ -1368,7 +1381,7 @@ func TestExecutarFormatarPreservaTextoEPartesNaoAlvoDoPacoteReal(t *testing.T) {
 
 	_, err := executor.Executar(context.Background(), jobFormatarExecutor(documento.ID, idRulesetExecutor()))
 	require.NoError(t, err)
-	require.Len(t, armazenador.salvos, 1)
+	require.Len(t, armazenador.salvos, 2)
 	salvo := armazenador.salvos[0].conteudo
 
 	documentoReferencia := parteDoZipExecutor(t, referencia, "word/document.xml")
@@ -1471,7 +1484,7 @@ func TestExecutarFormatarFalhasPosterioresMarcamFalhaPreservandoACausa(t *testin
 				assert.Empty(t, armazenador.salvos, "A8: nada salvo quando a falha é anterior a Salvar")
 			}
 			if caso.salvaAntes {
-				assert.Len(t, armazenador.salvos, 1, "A8: o artefato órfão é tolerado e declarado")
+				assert.Len(t, armazenador.salvos, 2, "A8: o artefato órfão é tolerado e declarado")
 			}
 		})
 	}
@@ -1946,7 +1959,7 @@ func TestExecutarFormatarMontaPlanoComCDMDevolvidoPorIniciarFormatacao(t *testin
 	require.NotNil(t, resultado)
 	require.GreaterOrEqual(t, repo.leituras, 2,
 		"pré-condição: IniciarFormatacao precisa fazer a leitura fresca que troca o CDM")
-	require.Len(t, armazenador.salvos, 1, "A18: exatamente um artefato salvo")
+	require.Len(t, armazenador.salvos, 2, "A18: DOCX e PDF")
 
 	paragrafos := paragrafosPorOrdinalExecutor(t,
 		parteDoZipExecutor(t, armazenador.salvos[0].conteudo, "word/document.xml"))
@@ -1996,7 +2009,7 @@ func TestExecutarFormatarAceitaCadaStatusDoConjuntoAceito(t *testing.T) {
 			assert.NotEmpty(t, resultado)
 			chave, err := vo.NovaChaveFormatado(documento.ID, *rulesetID)
 			require.NoError(t, err)
-			require.Len(t, armazenador.salvos, 1, "artefato gravado no storage")
+			require.Len(t, armazenador.salvos, 2, "artefato gravado no storage")
 			assert.Equal(t, chave, armazenador.salvos[0].chave)
 			assert.Equal(t, documentoentity.StatusFormatado, repo.status(documento.ID))
 			assert.Equal(t, 1, repo.transicoes[documentoentity.StatusFormatando])
@@ -2068,4 +2081,64 @@ func TestExecutarFormatarRecusaRecebidoAnalisandoEFormatandoSemTransitar(t *test
 			assert.Empty(t, armazenador.salvos)
 		})
 	}
+}
+
+// O PDF do formatado é a conversão do DOCX que acabou de ser gravado.
+func TestExecutarFormatarGravaPDFDoMesmoDocx(t *testing.T) {
+	t.Parallel()
+	docx := montarDocxMinimoExecutor(t, "parágrafo ordinário do corpo do artigo")
+	documento := documentoFormatavelExecutor(t, documentoentity.StatusAnalisado, cdmDoDocxExecutor(t, docx))
+	armazenador := &armazenadorExecutorFake{conteudo: docx}
+	conversor := &conversorExecutorFake{saida: []byte("%PDF-1.4 formatado")}
+	executor := executorFormatarComConversor(t, novoRepoFormatarFake(documento), armazenador, conversor)
+	rulesetID := idRulesetExecutor()
+
+	resultado, err := executor.Executar(context.Background(), jobFormatarExecutor(documento.ID, rulesetID))
+	require.NoError(t, err)
+
+	chave, err := vo.NovaChaveFormatadoPDF(documento.ID, *rulesetID)
+	require.NoError(t, err)
+	require.Len(t, armazenador.salvos, 2)
+	assert.Equal(t, chave, armazenador.salvos[1].chave)
+	assert.Equal(t, vo.MIMEPDF, armazenador.salvos[1].contentType)
+	assert.Equal(t, conversor.saida, armazenador.salvos[1].conteudo)
+	assert.Equal(t, len(armazenador.salvos[0].conteudo), conversor.entradaTamanho, "converte o formatado, não o original")
+	assert.NotEqual(t, len(docx), conversor.entradaTamanho, "pré-condição: formatado e original diferem")
+	assert.Contains(t, string(resultado), `"chave_formatado_pdf":"`+chave.String()+`"`)
+}
+
+// Conversão que falha derruba o job inteiro: não existe formatação pela metade.
+func TestExecutarFormatarFalhaDeConversaoNaoGravaNada(t *testing.T) {
+	t.Parallel()
+	docx := montarDocxMinimoExecutor(t, "parágrafo ordinário do corpo do artigo")
+	documento := documentoFormatavelExecutor(t, documentoentity.StatusAnalisado, cdmDoDocxExecutor(t, docx))
+	repo := novoRepoFormatarFake(documento)
+	armazenador := &armazenadorExecutorFake{conteudo: docx}
+	erro := infraerrors.NovoErroAplicacao("conversor indisponível")
+	executor := executorFormatarComConversor(t, repo, armazenador, &conversorExecutorFake{erro: erro})
+
+	_, err := executor.Executar(context.Background(), jobFormatarExecutor(documento.ID, idRulesetExecutor()))
+
+	require.Error(t, err)
+	assert.True(t, infraerrors.E(err, erro))
+	assert.Empty(t, armazenador.salvos)
+	assert.Equal(t, documentoentity.StatusFalhou, repo.status(documento.ID))
+}
+
+// Falha só na gravação do PDF: o DOCX fica órfão, mas nada é dado por formatado.
+func TestExecutarFormatarFalhaAoSalvarPDFNaoConclui(t *testing.T) {
+	t.Parallel()
+	docx := montarDocxMinimoExecutor(t, "parágrafo ordinário do corpo do artigo")
+	documento := documentoFormatavelExecutor(t, documentoentity.StatusAnalisado, cdmDoDocxExecutor(t, docx))
+	repo := novoRepoFormatarFake(documento)
+	erro := infraerrors.NovoErroAplicacao("storage indisponível")
+	armazenador := &armazenadorExecutorFake{conteudo: docx, erroSalvarPDF: erro}
+	executor := executorFormatarComConversor(t, repo, armazenador, &conversorExecutorFake{})
+
+	resultado, err := executor.Executar(context.Background(), jobFormatarExecutor(documento.ID, idRulesetExecutor()))
+
+	require.Error(t, err)
+	assert.Nil(t, resultado)
+	assert.True(t, infraerrors.E(err, erro))
+	assert.Equal(t, documentoentity.StatusFalhou, repo.status(documento.ID))
 }

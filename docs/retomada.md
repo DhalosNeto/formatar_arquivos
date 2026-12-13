@@ -1,5 +1,9 @@
 # Retomada
 
+## Checkpoint 13/12/2026 — PDF do documento formatado
+
+O job de formatar converte o DOCX formatado em PDF antes de gravar; falha de conversão derruba o job. `GET .../formatado` devolve `url_pdf` (ausente em jobs antigos, sem backfill). Medido em 13/12: `go test ./internal/...` sem FAIL; compose: download de DOCX e PDF ok; validador APROVA. Integração de postgres e storage PASS; sem -race neste recorte. Débito: sidecar saturado agora derruba também o DOCX.
+
 ## Checkpoint 13/12/2026 — MinIO trocada por SeaweedFS
 
 Compose (servico `s3`, imagem por digest, `deploy/seaweedfs/s3.json`) e harness de storage. Medido em 13/12: `go test -tags=integration ./internal/infra/storage` todos PASS (inclui bucket nao publico); compose do repo: prontidao 200, anonimo 403, upload, analisar, formatar v2, download e preview PDF ok. Volume antigo `minio_dados` nao e migrado. Comentarios de s3.go ainda citam MinIO ao explicar checksum/path style.

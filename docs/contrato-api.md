@@ -240,9 +240,16 @@ catálogo.
 
 **200**
 ```json
-{ "url": "http://127.0.0.1:9000/documentos/...?X-Amz-Signature=...",
+{ "url": "http://127.0.0.1:9000/documentos/...docx?X-Amz-Signature=...",
+  "url_pdf": "http://127.0.0.1:9000/documentos/...pdf?X-Amz-Signature=...",
   "expira_em": "2026-10-12T13:05:00Z" }
 ```
+
+`url` é o DOCX formatado; `url_pdf` é a conversão dele, e **vem ausente** em
+formatação concluída antes de o PDF existir (não há como gerá-lo depois para o
+mesmo perfil: o job concluído não é reexecutado). Se a conversão falhar, o job
+inteiro falha e pode ser reenfileirado. As duas URLs são capacidade ao
+portador, com os mesmos cuidados abaixo.
 
 Mesma forma do preview, e `ruleset_id` é **obrigatório** na query: a resposta é
 o artefato daquele perfil, não "o último formatado". Pedir um perfil cujo job
