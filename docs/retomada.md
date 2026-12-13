@@ -1,5 +1,28 @@
 # Retomada
 
+## Checkpoint 13/12/2026 — desenho do frontend implementado
+
+Branch `front-desenho`: passos, radios de perfil, etapas do job, "Aplicado/Confira
+voce", preview do PDF formatado, foco visivel, movimento reduzivel. Medido: lint,
+typecheck e 41 testes; tela no desktop e em 375 px pelo compose. Sem leitor de
+tela nem Chrome/Firefox reais.
+
+Testes de 13/12: `go test -tags integration ./... -race` (golang:1.26,
+`--network host`) passou em tudo menos storage e pdfconv (timeout de ambiente:
+eles fixam 127.0.0.1). Os dois passaram no Windows com `-tags integration` sem
+`-race` (sem gcc) e com `-race` so unitarios. Tela: contraste minimo 4,55, alvos
+>= 44 px, teclado completo, Chrome 158. Corrigido: foco sumia apos Formatar;
+andamento nao era anunciado. Falta: ouvir com leitor de tela e testar Firefox.
+
+## Checkpoint 13/12/2026 — criterios e mockup
+
+`docs/criterios-frontend.md` (regra 14 do CLAUDE.md) e mockup em
+`docs/design/mockup-frontend.html`, aguardando aprovacao; React nao alterado.
+Pesquisado: Perspectiva/UFSC pede A4, margens 2,5, Times 12, 1,5, resumo
+200-250 palavras, 3 palavras-chave, 13-25 paginas, NBR 10520/6023
+(https://periodicos.ufsc.br/index.php/perspectiva/diretrizes, sem data).
+Perfil ainda nao criado.
+
 ## Checkpoint 13/12/2026 — titulos do Word em portugues
 
 Branch `f2-estilos-portugues`. `ooxml/blocos.go` reconhece `Ttulo` e `TtuloN`

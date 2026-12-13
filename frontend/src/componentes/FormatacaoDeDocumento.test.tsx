@@ -64,6 +64,8 @@ describe('FormatacaoDeDocumento', () => {
       'http://storage/a.pdf',
     )
     expect(chamadas).toContain('POST /v1/documentos/doc-1/analisar')
+    // O foco segue para o download em vez de voltar ao começo da página.
+    expect(screen.getByRole('link', { name: 'Baixar DOCX' })).toHaveFocus()
   })
 
   it('não reanalisa documento analisado e reenfileira o job que falhou', async () => {
@@ -80,5 +82,21 @@ describe('FormatacaoDeDocumento', () => {
     await screen.findByRole('link', { name: 'Baixar DOCX' })
     expect(chamadas).toContain('POST /v1/jobs/j2/reenfileirar')
     expect(chamadas).not.toContain('POST /v1/documentos/doc-1/analisar')
+  })
+})
+
+describe('FormatacaoDeDocumento com falha', () => {
+  it('avisa que o arquivo continua salvo e oferece tentar de novo', async () => {
+    mockarApi({
+      ...perfis,
+      'GET /v1/documentos/doc-1': { status: 'analisado' },
+      'POST /v1/documentos/doc-1/formatar': { id: 'j2', status: 'pendente' },
+      'GET /v1/jobs/j2': { id: 'j2', status: 'falhou' },
+    })
+
+    await formatar()
+
+    expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(/continua salvo/)
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeEnabled()
   })
 })
