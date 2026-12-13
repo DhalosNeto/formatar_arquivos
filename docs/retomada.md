@@ -1,5 +1,9 @@
 # Retomada
 
+## Checkpoint 13/12/2026 — URL assinada com endereço público
+
+`STORAGE_ENDPOINT_PUBLICO` (opcional) é usado só para assinar; compose define `http://127.0.0.1:9000`. Medido em 13/12: `go test ./internal/...` sem FAIL; no compose, DOCX, PDF formatado e preview baixaram direto (200). Frontend no navegador não testado.
+
 ## Checkpoint 13/12/2026 — PDF do documento formatado
 
 O job de formatar converte o DOCX formatado em PDF antes de gravar; falha de conversão derruba o job. `GET .../formatado` devolve `url_pdf` (ausente em jobs antigos, sem backfill). Medido em 13/12: `go test ./internal/...` sem FAIL; compose: download de DOCX e PDF ok; validador APROVA. Integração de postgres e storage PASS; sem -race neste recorte. Débito: sidecar saturado agora derruba também o DOCX.

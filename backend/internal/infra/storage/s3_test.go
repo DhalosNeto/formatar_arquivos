@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"io"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/daniel-halos/formatador/internal/domain/vo"
 	"github.com/daniel-halos/formatador/internal/infra/config"
 	"github.com/daniel-halos/formatador/internal/infra/errors"
+	"github.com/google/uuid"
 )
 
 // endpointMorto aponta para uma porta reservada que jamais aceita conexão.
@@ -323,4 +325,48 @@ func temCampo(err *errors.ErroValidacao, campo string) bool {
 		}
 	}
 	return false
+}
+
+// A URL assinada usa o endereço que o navegador alcança; sem ele, o interno.
+func TestURLPreAssinadaUsaEndpointPublico(t *testing.T) {
+	t.Parallel()
+	chave, err := vo.NovaChavePreviewPDF(uuid.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	casos := map[string]struct{ publico, host string }{
+		"com endpoint público": {"http://arquivos.exemplo:9443", "arquivos.exemplo:9443"},
+		"sem endpoint público": {"", "s3:9000"},
+	}
+	for nome, caso := range casos {
+		t.Run(nome, func(t *testing.T) {
+			t.Parallel()
+			cfg := configValida()
+			cfg.Endpoint, cfg.EndpointPublico = "http://s3:9000", caso.publico
+			cliente, err := NovoClienteS3(context.Background(), cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assinada, err := cliente.URLPreAssinada(context.Background(), chave, time.Minute)
+			if err != nil {
+				t.Fatal(err)
+			}
+			endereco, err := url.Parse(assinada)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if endereco.Host != caso.host {
+				t.Fatalf("host = %q, esperado %q", endereco.Host, caso.host)
+			}
+		})
+	}
+}
+
+func TestNovoClienteS3RejeitaEndpointPublicoInvalido(t *testing.T) {
+	t.Parallel()
+	cfg := configValida()
+	cfg.EndpointPublico = "arquivos:9000"
+	if _, err := NovoClienteS3(context.Background(), cfg); err == nil {
+		t.Fatal("esperava erro para endpoint público sem esquema")
+	}
 }

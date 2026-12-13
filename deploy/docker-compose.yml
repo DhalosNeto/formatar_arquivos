@@ -12,6 +12,8 @@ services:
       NIVEL_LOG: debug
       POSTGRES_DSN: postgres://formatador:formatador@postgres:5432/formatador?sslmode=disable
       STORAGE_ENDPOINT: http://s3:9000
+      # Endereço das URLs assinadas, visto pelo navegador do host.
+      STORAGE_ENDPOINT_PUBLICO: http://127.0.0.1:9000
       STORAGE_BUCKET: documentos
       STORAGE_ACCESS_KEY: minioadmin
       STORAGE_SECRET_KEY: minioadmin

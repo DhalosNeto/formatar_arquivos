@@ -37,11 +37,14 @@ type Postgres struct {
 
 // Storage configura o bucket S3/MinIO onde os documentos vivem.
 type Storage struct {
-	Endpoint  string
-	Bucket    string
-	AccessKey string
-	SecretKey string
-	Regiao    string
+	Endpoint string
+	// EndpointPublico é o endereço que o NAVEGADOR alcança, usado só para
+	// assinar URLs. Vazio: assina com Endpoint.
+	EndpointPublico string
+	Bucket          string
+	AccessKey       string
+	SecretKey       string
+	Regiao          string
 }
 
 // Conversor configura o serviço de conversão DOCX para PDF.
@@ -114,11 +117,12 @@ func Carregar() (Config, error) {
 		OrigensCORS: lista("CORS_ORIGENS"),
 		Postgres:    postgresDoAmbiente(),
 		Storage: Storage{
-			Endpoint:  texto("STORAGE_ENDPOINT", "http://localhost:9000"),
-			Bucket:    texto("STORAGE_BUCKET", "documentos"),
-			AccessKey: texto("STORAGE_ACCESS_KEY", ""),
-			SecretKey: texto("STORAGE_SECRET_KEY", ""),
-			Regiao:    texto("STORAGE_REGIAO", "us-east-1"),
+			Endpoint:        texto("STORAGE_ENDPOINT", "http://localhost:9000"),
+			EndpointPublico: texto("STORAGE_ENDPOINT_PUBLICO", ""),
+			Bucket:          texto("STORAGE_BUCKET", "documentos"),
+			AccessKey:       texto("STORAGE_ACCESS_KEY", ""),
+			SecretKey:       texto("STORAGE_SECRET_KEY", ""),
+			Regiao:          texto("STORAGE_REGIAO", "us-east-1"),
 		},
 		Conversor: Conversor{
 			URL:         texto("CONVERSOR_URL", "http://localhost:2004"),
@@ -231,8 +235,8 @@ func (p Postgres) String() string {
 func (p Postgres) GoString() string { return p.String() }
 
 func (s Storage) String() string {
-	return fmt.Sprintf("config.Storage{Endpoint:%q Bucket:%q AccessKey:%s SecretKey:%s Regiao:%q}",
-		s.Endpoint, s.Bucket, valorOmitido, valorOmitido, s.Regiao)
+	return fmt.Sprintf("config.Storage{Endpoint:%q EndpointPublico:%q Bucket:%q AccessKey:%s SecretKey:%s Regiao:%q}",
+		s.Endpoint, s.EndpointPublico, s.Bucket, valorOmitido, valorOmitido, s.Regiao)
 }
 
 func (s Storage) GoString() string { return s.String() }
