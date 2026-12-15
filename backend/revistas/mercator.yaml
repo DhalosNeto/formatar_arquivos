@@ -1,0 +1,20 @@
+# Mercator (UFC). Fonte: diretrizes para autores. Arquivo de dados: revista
+# nova é um arquivo novo aqui, sem código, usando só os tipos de regra que o
+# motor conhece (ver internal/domain/conferencia/revista.go).
+slug: mercator
+nome: Mercator (UFC)
+fonte: https://periodicos.ufc.br/mercator/about/submissions
+regras:
+  - tipo: tamanho
+    maximo_caracteres: 40000
+  - tipo: resumo
+    palavras: 200
+    tolerancia: 0.1
+    linguas:
+      - { nome: Resumo, rotulos: [resumo] }
+      - { nome: Abstract, rotulos: [abstract] }
+      - { nome: Resumen ou Résumé, rotulos: [resumen, résumé] }
+  - tipo: tabelas_figuras
+  - tipo: citacoes
+  # NBR 10520:2002, a versão que a revista manda seguir.
+  - tipo: maiusculas_na_citacao

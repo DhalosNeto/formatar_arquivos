@@ -1,5 +1,26 @@
 # Retomada
 
+## Checkpoint 15/12/2026 — revistas como dados + teste de rota (branch conferencia-revista, sem commit)
+
+Revista deixou de ser código: `backend/revistas/*.yaml` (go:embed) → `infra/revistas.Carregar`
+→ `conferencia.Catalogo` (valida slug, limites, tipo de regra, repetição). `Conferir` roda só
+as regras declaradas. Teste de rota em `webrotas/revistas/revistas_test.go` (404 igual para
+terceiro/ausente, 400 revista/id inválidos, `regras` não vaza no JSON). Revisões validador e
+seguranca pedidas em 15/12: ver achados no fim desta sessão. Medido: go vet e go test de
+domain/application/rotas/infra-revistas/arquitetura/cmd-api passam (rulesetctl não compila
+no Windows: syscall.O_DIRECTORY, anterior a esta mudança).
+
+## Checkpoint 14/12/2026 — conferência de revista (branch conferencia-revista, sem commit; testado)
+
+`domain/conferencia` (exigências da Mercator em código), `ooxml.Paragrafos`,
+`GET /v1/revistas`, `GET /v1/documentos/{id}/conferencia`, painel
+`ConferenciaDeRevista`. Mercator não define layout: não há ruleset dela.
+Medido 14/12: go test ./internal/... ./cmd/api; lint, typecheck e 42 testes do
+front; fluxo pelo compose com um artigo real.
+Falta: spec em spec-ativa.json, validador/seguranca, teste de rota.
+Não conferido: dpi de figuras, autoria, negrito nas referências, conta de
+tabelas. Arquivos do artigo do usuário ficam em Downloads, nunca no repo.
+
 ## Checkpoint 13/12/2026 — desenho do frontend implementado
 
 Branch `front-desenho`: passos, radios de perfil, etapas do job, "Aplicado/Confira
