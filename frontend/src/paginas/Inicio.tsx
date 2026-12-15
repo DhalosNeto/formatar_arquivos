@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import type { DocumentoEnviado } from '../api/documentos'
 import type { ArquivosFormatados } from '../api/formatacao'
+import { ConferenciaDeRevista } from '../componentes/ConferenciaDeRevista'
 import { EnvioDeDocumento } from '../componentes/EnvioDeDocumento'
 import { FormatacaoDeDocumento } from '../componentes/FormatacaoDeDocumento'
 import { ListaDeDocumentos } from '../componentes/ListaDeDocumentos'
@@ -63,6 +64,7 @@ export function Inicio() {
               aoConcluir={setFormatado}
             />
           )}
+          {documento && <ConferenciaDeRevista key={`conferencia-${documento.id}`} documentoId={documento.id} />}
           <ListaDeDocumentos />
         </section>
 

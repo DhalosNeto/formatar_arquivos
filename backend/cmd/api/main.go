@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -21,15 +22,19 @@ import (
 	"github.com/daniel-halos/formatador/internal/domain/job/reenfileiramento"
 	"github.com/daniel-halos/formatador/internal/infra/config"
 	"github.com/daniel-halos/formatador/internal/infra/log"
+	"github.com/daniel-halos/formatador/internal/infra/ooxml"
 	"github.com/daniel-halos/formatador/internal/infra/pdfconv"
+	infrarevistas "github.com/daniel-halos/formatador/internal/infra/revistas"
 	"github.com/daniel-halos/formatador/internal/infra/storage"
 	"github.com/daniel-halos/formatador/internal/infra/telemetry"
 	"github.com/daniel-halos/formatador/internal/rotas/root"
 	"github.com/daniel-halos/formatador/internal/rotas/root/webrotas/documentos"
 	"github.com/daniel-halos/formatador/internal/rotas/root/webrotas/jobs"
+	"github.com/daniel-halos/formatador/internal/rotas/root/webrotas/revistas"
 	"github.com/daniel-halos/formatador/internal/rotas/root/webrotas/rulesets"
 	"github.com/daniel-halos/formatador/internal/rotas/root/webrotas/saude"
 	"github.com/daniel-halos/formatador/internal/servidor"
+	revistasembutidas "github.com/daniel-halos/formatador/revistas"
 )
 
 // versao é sobrescrita na compilação via -ldflags.
@@ -194,7 +199,20 @@ func montarDependencias(
 		return root.Dependencias{}, err
 	}
 
+	catalogoRevistas, err := infrarevistas.Carregar(revistasembutidas.Arquivos)
+	if err != nil {
+		return root.Dependencias{}, err
+	}
+	servicoConferencia, err := webservices.NovoServicoConferencia(catalogoRevistas, servicoDominio, clienteStorage,
+		func(docx []byte) ([]string, error) {
+			return ooxml.Paragrafos(bytes.NewReader(docx), int64(len(docx)))
+		})
+	if err != nil {
+		return root.Dependencias{}, err
+	}
+
 	return root.Dependencias{
+		Revistas: revistas.NovoControlador(servicoConferencia),
 		Saude: saude.NovoControlador(versao, gerenciador,
 			storage.NovoVerificador(clienteStorage), pdfconv.NovoVerificador(conversor)),
 		Documentos: documentos.NovoControlador(servicoDocumento, servicoAnalise, servicoEstrutura, servicoFormatacao),

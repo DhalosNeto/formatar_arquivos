@@ -378,6 +378,22 @@ De cada `slug` sai só a versão **ativa** mais alta. Use o `id` como
 `ruleset_id`. O nome diz o que o perfil cobre; nenhum perfil cobre a norma
 inteira, e a tela precisa dizer isso.
 
+### `GET /v1/revistas`
+
+Revistas que podem ser conferidas: `[{"slug","nome","fonte"}]`. Sem sessão.
+
+### `GET /v1/documentos/{id}/conferencia?revista=<slug>`
+
+Só leitura, síncrona, sobre o arquivo **original**. Responde
+`{"revista","achados":[{"regra","titulo","situacao","detalhe"}]}`, com
+`situacao` em `cumpre`, `nao_cumpre` ou `verificar`. `detalhe` cita trechos do
+documento. 400 para revista desconhecida ou documento que não é DOCX; 404 para
+documento de outra sessão.
+
+Confere: caracteres, resumos, tabelas e figuras citadas, citações ×
+referências e maiúsculas. Não confere figuras (dpi), autoria, formato das
+referências nem os dados das tabelas. As buscas de citação são heurísticas.
+
 ### `GET /v1/jobs/{id}`
 
 Consulta o processamento de um documento da sessão. **200** retorna o mesmo

@@ -6,6 +6,7 @@ import (
 	"github.com/daniel-halos/formatador/internal/rotas"
 	"github.com/daniel-halos/formatador/internal/rotas/root/webrotas/documentos"
 	"github.com/daniel-halos/formatador/internal/rotas/root/webrotas/jobs"
+	"github.com/daniel-halos/formatador/internal/rotas/root/webrotas/revistas"
 	"github.com/daniel-halos/formatador/internal/rotas/root/webrotas/rulesets"
 	"github.com/daniel-halos/formatador/internal/rotas/root/webrotas/saude"
 )
@@ -19,6 +20,7 @@ type Dependencias struct {
 	Documentos               *documentos.Controlador
 	Jobs                     *jobs.Controlador
 	Rulesets                 *rulesets.Controlador
+	Revistas                 *revistas.Controlador
 	TamanhoMaximoUploadBytes int64
 }
 
@@ -31,5 +33,6 @@ func Roteador(dependencias Dependencias) rotas.Roteador {
 	raiz.Registrar(documentos.Roteador(dependencias.Documentos, dependencias.TamanhoMaximoUploadBytes), "")
 	raiz.Registrar(jobs.Roteador(dependencias.Jobs), "")
 	raiz.Registrar(rulesets.Roteador(dependencias.Rulesets), "")
+	raiz.Registrar(revistas.Roteador(dependencias.Revistas), "")
 	return raiz
 }

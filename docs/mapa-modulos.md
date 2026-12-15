@@ -25,6 +25,13 @@ Medições históricas e limites da evidência: `docs/estado-do-backend.md`.
 - `GET /v1/rulesets`: `rotas/root/webrotas/rulesets`, `webservices/catalogo.go` (`ServicoCatalogo`), `data/postgres/ruleset.go` (`ListarDisponiveis`).
 - Tela: `frontend/src/api/formatacao.ts` (`formatarDocumento`), `componentes/FormatacaoDeDocumento.tsx`.
 
+## MOD: conferencia-de-revista ✅ (mercator, exigências, resumo, citações, referências, limite de caracteres)
+
+- `domain/conferencia` (`Conferir`, `Revista`, `Regra`, `Catalogo`): motor de regras por tipo (tamanho, resumo, tabelas_figuras, citacoes, maiusculas_na_citacao) sobre parágrafos.
+- **Revista nova = arquivo novo** em `backend/revistas/<slug>.yaml` (embutido por `go:embed`, lido por `infra/revistas`); sem código. Tipo de regra novo é código, uma vez para todas.
+- `infra/ooxml/texto.go` (`Paragrafos`) · `webservices/conferencia.go` · `rotas/root/webrotas/revistas`.
+- Tela: `frontend/src/api/conferencia.ts`, `componentes/ConferenciaDeRevista.tsx`.
+
 ## MOD: rulesets-seed ✅
 **keywords:** ruleset, schema, YAML, seed, semear, checksum, imutabilidade, F3
 
