@@ -545,7 +545,7 @@ func TestPacoteNaoTemPorOndeVazar(t *testing.T) {
 	if len(arquivos) == 0 {
 		t.Fatal("nenhum arquivo de produção lido")
 	}
-	permitidos := []string{"regexp", "slices", "strings", "unicode", "unicode/utf8"}
+	permitidos := []string{"index/suffixarray", "regexp", "slices", "strings", "unicode", "unicode/utf8"}
 	for _, arquivo := range arquivos {
 		arvore, err := parser.ParseFile(token.NewFileSet(), arquivo, nil, 0)
 		if err != nil {
