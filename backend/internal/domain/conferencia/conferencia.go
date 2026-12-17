@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/daniel-halos/formatador/internal/domain/referencia"
 )
 
 // Situacao é o veredito de uma regra.
@@ -201,43 +203,6 @@ func sobrenome(autores string) string {
 	return strings.TrimSpace(autores)
 }
 
-// temPalavra evita que "REIS" case dentro de "FREITAS".
-func temPalavra(texto, palavra string) bool {
-	texto, palavra = strings.ToUpper(texto), strings.ToUpper(palavra)
-	for inicio := 0; palavra != ""; {
-		i := strings.Index(texto[inicio:], palavra)
-		if i < 0 {
-			break
-		}
-		i += inicio
-		antes, _ := utf8.DecodeLastRuneInString(texto[:i])
-		depois, _ := utf8.DecodeRuneInString(texto[i+len(palavra):])
-		if !unicode.IsLetter(antes) && !unicode.IsLetter(depois) {
-			return true
-		}
-		inicio = i + len(palavra)
-	}
-	return false
-}
-
-// referenciaNormalizada guarda a autoria já em maiúsculas, feita uma vez por
-// referência: o custo de casar citações não depende de reprocessar o texto.
-type referenciaNormalizada struct {
-	autoria string
-	inteira string
-}
-
-func normalizar(referencia string) referenciaNormalizada {
-	autoria := []rune(referencia)
-	autoria = autoria[:min(len(autoria), 200)]
-	return referenciaNormalizada{autoria: strings.ToUpper(string(autoria)), inteira: referencia}
-}
-
-// casa procura o sobrenome no trecho de autoria e o ano na referência inteira.
-func casa(c citacao, referencia referenciaNormalizada) bool {
-	return temPalavra(referencia.autoria, sobrenome(c.autores)) && strings.Contains(referencia.inteira, c.ano)
-}
-
 // Teto de itens distintos: acima disso o custo (citações × referências) passa
 // de razoável para uma requisição síncrona, e o achado vira "verificar".
 const maximoItensConferidos = 5000
@@ -289,29 +254,26 @@ func conferirCitacoes(citacoes []citacao, referencias []string) []Achado {
 			achado("referencias_nao_citadas", tituloNao, Verificar, detalhe),
 		}
 	}
-	normalizadas := make([]referenciaNormalizada, len(referencias))
-	for i, referencia := range referencias {
-		normalizadas[i] = normalizar(referencia)
+	chamadas := make([]referencia.Citacao, len(citacoes))
+	for i, c := range citacoes {
+		chamadas[i] = referencia.Citacao{Sobrenome: sobrenome(c.autores), Ano: c.ano}
 	}
+	analisadas := make([]referencia.Referencia, len(referencias))
+	for i, entrada := range referencias {
+		analisadas[i] = referencia.Analisar(entrada)
+	}
+	indicesSem, indicesNao := referencia.Cruzar(chamadas, analisadas)
 	var semReferencia []string
-	citadas := make([]bool, len(referencias))
-	for _, c := range citacoes {
-		achou := false
-		for i, referencia := range normalizadas {
-			if casa(c, referencia) {
-				achou, citadas[i] = true, true
-			}
-		}
-		if nome := sobrenome(c.autores) + ", " + c.ano; !achou && !slices.Contains(semReferencia, nome) && !temDigito(nome, c.ano) {
+	for _, i := range indicesSem {
+		c := chamadas[i]
+		if nome := c.Sobrenome + ", " + c.Ano; !slices.Contains(semReferencia, nome) && !temDigito(nome, c.Ano) {
 			semReferencia = append(semReferencia, nome)
 		}
 	}
 	var naoCitadas []string
-	for i, referencia := range referencias {
-		if !citadas[i] {
-			trecho := []rune(referencia)
-			naoCitadas = append(naoCitadas, string(trecho[:min(len(trecho), 60)])+"…")
-		}
+	for _, i := range indicesNao {
+		trecho := []rune(referencias[i])
+		naoCitadas = append(naoCitadas, string(trecho[:min(len(trecho), 60)])+"…")
 	}
 	return []Achado{
 		lista("citacoes_sem_referencia", tituloSem, Verificar, semReferencia),
