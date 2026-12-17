@@ -1,5 +1,29 @@
 # Retomada
 
+## Checkpoint 17/12/2026 — custos quadráticos da conferência (na main)
+
+`GET /v1/documentos/{id}/conferencia` não tem mais custo quadrático conhecido:
+`extrairCitacoes` usa `strings.Builder`; `conferirMaiusculas` e `conferirTabelasEFiguras`
+deduplicam por mapa; `referencia.Cruzar` procura cada nome uma vez em um índice de sufixos
+(`index/suffixarray`) das autorias. Este último era ALTO e foi achado pela segurança: com
+5000 × 5000 nomes que quase casam levava 15 a 43 s (até 37 s com 4 bytes); agora 0,1 a 2,5 s.
+Textos e situações dos achados não mudaram: saída igual à antiga em 200 mil documentos
+(`Conferir`, antes do índice) e 200 mil cruzamentos aleatórios. Única diferença, decidida:
+ocorrência sobreposta ("A A" em "BA A A") agora é encontrada, o que evita acusação falsa. Testes em `conferencia/custo_test.go`
+(limite 5 s, pulados com `-short`): os sete casos falham no código antigo e passam com
+`-race` em container (até 2,6 s). A guarda F4-7a (`referencia_test.go`) passou a aceitar o
+import `index/suffixarray`. Segurança APROVA COM RESSALVA em 17/12 (terceira rodada), sem
+ALTO aberto; a ressalva é a diferença acima.
+
+Decisão: `Conferir` segue sem `context.Context`. O que resta é linear e passa dentro de
+regexp e de `Cruzar`; quem ataca mantém a conexão aberta, então cancelar não o barra.
+
+**Pendências:** MÉDIO, anterior a este recorte: memória sem teto, com `document.xml` de
+60 MB `Conferir` leva 6 a 17 s e chega a +1,8 GB de heap e 271 MB de `detalhe`. Opções:
+semáforo na rota e `mem_limit` no serviço api (não mudam contrato) ou teto de itens (muda
+o texto do achado). `TestAnalisarCustoRepetido` (F4-6f) falha com `-race` sem `-short`, que é
+como `make test` e o CI rodam: 5,5 s contra limite de 3 s, em container no Windows.
+
 ## Checkpoint 17/12/2026 — F4 parser de referências CONCLUÍDO (na main)
 
 Entregue: `domain/referencia` (`Analisar`, `Cruzar`) e a conferência usando a estrutura no
@@ -20,10 +44,7 @@ fica sem veículo e com `Revisar`. NBR 6023 segue sem fonte oficial: fixtures s�
 Decisões: na dúvida a entrada sai literal com `Revisar`; sem ano extraído, qualquer ano
 do texto casa (não acusar por falha do parser); `______.` não herda o autor anterior.
 
-**Custos preexistentes, fora do recorte** (medidos pela segurança em 16/12):
-ALTO `extrairCitacoes` concatena `autores` em tempo quadrático (parágrafo
-`(a;a;…;2020)` de 400 KB leva 13 s, antes do teto de 5000); MÉDIO `conferirMaiusculas` e
-`conferirTabelasEFiguras` sem teto, O(n²); MÉDIO `Conferir` não recebe `ctx`.
+**Custos preexistentes** de 16/12: resolvidos, ver o checkpoint acima.
 
 Frontend em 16/12 (`npm run lint`, `typecheck`, `npx vitest run`): limpo, 42 testes.
 `npm audit` aponta 6 vulnerabilidades (vite crítica, undici e source-map-js altas), não tratadas.

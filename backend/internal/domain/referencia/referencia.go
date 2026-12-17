@@ -4,6 +4,7 @@
 package referencia
 
 import (
+	"index/suffixarray"
 	"regexp"
 	"slices"
 	"strings"
@@ -356,8 +357,8 @@ type Citacao struct {
 // Cruzar devolve os índices das citações sem referência e das referências não
 // citadas. Uma citação casa com toda referência de mesmo autor e ano.
 //
-// ponytail: compara cada citação com todas as referências do mesmo ano; quem
-// chama limita as quantidades. Índice por palavra da autoria se o teto subir.
+// ponytail: ainda percorre, por citação, as referências do mesmo ano; quem chama
+// limita as quantidades.
 func Cruzar(citacoes []Citacao, referencias []Referencia) (semReferencia, naoCitadas []int) {
 	zonas := make([]string, len(referencias))
 	porAno := map[string][]int{}
@@ -368,15 +369,27 @@ func Cruzar(citacoes []Citacao, referencias []Referencia) (semReferencia, naoCit
 			porAno[a] = append(porAno[a], i)
 		}
 	}
-	citadas := make([]bool, len(referencias))
+	// "da Silva" e "de Silva" são o mesmo nome: cada nome é procurado uma vez.
+	porNome := map[string][]int{}
 	for i, c := range citacoes {
-		nome, achou := sobrenomeNormalizado(c.Sobrenome), false
-		for _, j := range porAno[c.Ano] {
-			if temPalavra(zonas[j], nome) {
-				achou, citadas[j] = true, true
+		nome := sobrenomeNormalizado(c.Sobrenome)
+		porNome[nome] = append(porNome[nome], i)
+	}
+	indice := indexar(zonas)
+	achadas := make([]bool, len(citacoes))
+	citadas := make([]bool, len(referencias))
+	for nome, doNome := range porNome {
+		casa := indice.comPalavra(nome)
+		for _, i := range doNome {
+			for _, j := range porAno[citacoes[i].Ano] {
+				if casa[j] {
+					achadas[i], citadas[j] = true, true
+				}
 			}
 		}
-		if !achou {
+	}
+	for i, achada := range achadas {
+		if !achada {
 			semReferencia = append(semReferencia, i)
 		}
 	}
@@ -450,21 +463,62 @@ func normalizar(texto string) string {
 	return strings.ToUpper(strings.Join(strings.Fields(texto), " "))
 }
 
-// temPalavra evita que "REIS" case dentro de "FREITAS". Espera os dois textos
-// já normalizados.
-func temPalavra(texto, palavra string) bool {
-	for inicio := 0; palavra != ""; {
-		i := strings.Index(texto[inicio:], palavra)
-		if i < 0 {
-			break
-		}
-		i += inicio
-		antes, _ := utf8.DecodeLastRuneInString(texto[:i])
-		depois, _ := utf8.DecodeRuneInString(texto[i+len(palavra):])
-		if !unicode.IsLetter(antes) && !unicode.IsLetter(depois) {
-			return true
-		}
-		inicio = i + len(palavra)
+// Bytes que não ocorrem em UTF-8, logo nunca vêm do documento.
+const (
+	fimDeZona = 0xFE
+	fronteira = 0xFF
+)
+
+// indiceDeZonas procura um nome em todas as zonas de uma vez. Procurar zona a
+// zona custava dezenas de segundos com nomes que quase casam.
+type indiceDeZonas struct {
+	dados   []byte
+	inicios []int
+	sufixos *suffixarray.Index
+}
+
+func indexar(zonas []string) indiceDeZonas {
+	indice := indiceDeZonas{dados: []byte{fimDeZona}, inicios: make([]int, len(zonas))}
+	for i, zona := range zonas {
+		indice.inicios[i] = len(indice.dados)
+		indice.dados = append(demarcar(indice.dados, zona), fimDeZona)
 	}
-	return false
+	indice.sufixos = suffixarray.New(indice.dados)
+	return indice
+}
+
+// comPalavra diz, por zona, se ela contém a palavra inteira: "REIS" não casa
+// dentro de "FREITAS". Espera o nome já normalizado.
+func (z indiceDeZonas) comPalavra(nome string) []bool {
+	contem := make([]bool, len(z.inicios))
+	procurado := demarcar(nil, nome)
+	for _, p := range z.sufixos.Lookup(procurado, -1) {
+		// Só sobra fronteira colada quando o nome começa ou termina em não letra.
+		if z.dados[p-1] == fronteira || z.dados[p+len(procurado)] == fronteira {
+			continue
+		}
+		zona, exata := slices.BinarySearch(z.inicios, p)
+		if !exata {
+			zona--
+		}
+		contem[zona] = true
+	}
+	return contem
+}
+
+// demarcar copia o texto para destino com uma fronteira antes e depois de cada
+// sequência de letras.
+func demarcar(destino []byte, texto string) []byte {
+	naPalavra := false
+	for _, r := range texto {
+		if unicode.IsLetter(r) != naPalavra {
+			naPalavra = !naPalavra
+			destino = append(destino, fronteira)
+		}
+		destino = utf8.AppendRune(destino, r)
+	}
+	if naPalavra {
+		destino = append(destino, fronteira)
+	}
+	return destino
 }

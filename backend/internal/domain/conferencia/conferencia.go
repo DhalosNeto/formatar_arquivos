@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math"
 	"regexp"
-	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -145,10 +144,12 @@ func conferirTabelasEFiguras(corpo []string) Achado {
 		}
 	}
 	var semLegenda []string
+	vistas := map[string]bool{}
 	for _, paragrafo := range corpo {
 		for _, m := range mencao.FindAllStringSubmatch(paragrafo, -1) {
 			nome := strings.TrimSuffix(m[1], "s") + " " + m[2]
-			if !existentes[nome] && !slices.Contains(semLegenda, nome) {
+			if !existentes[nome] && !vistas[nome] {
+				vistas[nome] = true
 				semLegenda = append(semLegenda, nome)
 			}
 		}
@@ -172,15 +173,17 @@ func extrairCitacoes(corpo []string) []citacao {
 	for _, paragrafo := range corpo {
 		for _, grupo := range entrePar.FindAllStringSubmatch(paragrafo, -1) {
 			// "(SILVA; SOUZA, 2020)": autores sem ano pertencem à parte seguinte.
-			autores := ""
+			var autores strings.Builder
 			for _, parte := range strings.Split(grupo[1], ";") {
 				m := autorAno.FindStringSubmatch(parte)
 				if m == nil {
-					autores += strings.TrimSpace(parte) + "; "
+					autores.WriteString(strings.TrimSpace(parte))
+					autores.WriteString("; ")
 					continue
 				}
-				citacoes = append(citacoes, citacao{autores: strings.TrimSpace(autores + m[1]), ano: m[2], entreParenteses: true})
-				autores = ""
+				autores.WriteString(m[1])
+				citacoes = append(citacoes, citacao{autores: strings.TrimSpace(autores.String()), ano: m[2], entreParenteses: true})
+				autores.Reset()
 			}
 		}
 		// Célula ou cabeçalho de tabela ("Café (2024)") não é frase com citação.
@@ -266,7 +269,7 @@ func conferirCitacoes(citacoes []citacao, referencias []string) []Achado {
 	var semReferencia []string
 	for _, i := range indicesSem {
 		c := chamadas[i]
-		if nome := c.Sobrenome + ", " + c.Ano; !slices.Contains(semReferencia, nome) && !temDigito(nome, c.Ano) {
+		if nome := c.Sobrenome + ", " + c.Ano; !temDigito(nome, c.Ano) {
 			semReferencia = append(semReferencia, nome)
 		}
 	}
@@ -288,10 +291,12 @@ func temDigito(nome, ano string) bool {
 
 func conferirMaiusculas(citacoes []citacao) Achado {
 	var erradas []string
+	vistas := map[string]bool{}
 	for _, c := range citacoes {
 		nome := sobrenome(c.autores)
 		texto := strings.TrimSpace(c.autores) + ", " + c.ano
-		if c.entreParenteses && nome != strings.ToUpper(nome) && !strings.ContainsFunc(nome, unicode.IsDigit) && !slices.Contains(erradas, texto) {
+		if c.entreParenteses && nome != strings.ToUpper(nome) && !strings.ContainsFunc(nome, unicode.IsDigit) && !vistas[texto] {
+			vistas[texto] = true
 			erradas = append(erradas, texto)
 		}
 	}
