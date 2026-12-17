@@ -6,6 +6,13 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile.backend
       target: api
+    # Teto de memória, medido em 17/12/2026 (cgroup v2, conferência com ~60 MB de
+    # texto e todas as regras, pior formato): 0,97 GB de pico com 1 conferência,
+    # 1,64 GB com 2; 1,5g mata com 2 (OOM) e 2500m mata com 6 simultâneas. Por isso
+    # `conferenciasSimultaneas = 2` em cmd/api/main.go: o semáforo evita chegar
+    # ao teto, e o teto é a rede de segurança. 2500m = pico com 2 (1,64 GB) mais
+    # ~50% de folga para o resto da api. Mudou aquele valor, meça de novo.
+    mem_limit: 2500m
     environment:
       PORTA: "8080"
       AMBIENTE: desenvolvimento

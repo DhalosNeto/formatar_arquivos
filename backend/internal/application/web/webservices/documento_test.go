@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,10 +24,15 @@ import (
 // Ingerir respeita a ordem "original antes do PDF, inserção antes da
 // conversão" exigida pela ficha do investigador.
 type registrador struct {
+	mu      sync.Mutex // chamadas concorrentes (limite de conferências)
 	eventos []string
 }
 
-func (r *registrador) registrar(nome string) { r.eventos = append(r.eventos, nome) }
+func (r *registrador) registrar(nome string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.eventos = append(r.eventos, nome)
+}
 
 // repositorioFake implementa repository.DocumentoRepo. Cada caso monta o seu,
 // sem estado compartilhado entre execuções paralelas.

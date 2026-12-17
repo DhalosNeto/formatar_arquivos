@@ -24,6 +24,33 @@ semáforo na rota e `mem_limit` no serviço api (não mudam contrato) ou teto de
 o texto do achado). `TestAnalisarCustoRepetido` (F4-6f) falha com `-race` sem `-short`, que é
 como `make test` e o CI rodam: 5,5 s contra limite de 3 s, em container no Windows.
 
+## Checkpoint 17/12/2026 — memória da conferência limitada (branch claude/elated-faraday-5ba3da, sem commit)
+
+Resolve a pendência MÉDIA de memória do checkpoint acima, sem mudar contrato nem status HTTP.
+`webservices.LimiteSimultaneo` (semáforo por canal, injetado em `NovoServicoConferencia`) deixa
+no máximo `conferenciasSimultaneas = 2` (`cmd/api/main.go`) conferências lendo/extraindo/conferindo
+ao mesmo tempo. A vaga é pega depois das checagens de revista, dono e formato (quem não pode
+conferir não entra na fila) e antes de ler o arquivo; quem espera respeita o cancelamento do
+`ctx` e volta com o erro de contexto. `mem_limit: 2500m` no serviço `api` do compose.
+
+Medido em 17/12/2026 em container (cgroup v2, `golang:1.26`; zip → `ooxml.Paragrafos` →
+`Conferir` com todas as regras, ~55 a 60 MB de texto, pior formato: tabelas distintas, 240 a
+270 MB de `detalhe`): pico do cgroup 0,97 GB com 1 conferência, 1,64 GB com 2 (1,56 GB no formato
+misto); 1,8g passa com 2, 1,5g morre por OOM com 2, 2500m morre com 6 simultâneas (sem o limite).
+2500m = 1,64 GB + ~50% de folga para o resto da api. O relato antigo de +1,8 GB não se reproduziu
+por conferência; o que importa é o teto por vaga. Mudou `conferenciasSimultaneas`, meça de novo.
+Medição feita com harness descartável (não versionado); o valor fica documentado no compose.
+
+Testes novos: `webservices/conferencia_limite_test.go` (limite segura a concorrência, vaga
+devolvida em sucesso/erro de leitura/erro de extração, cancelar na espera retorna, contexto já
+cancelado não adquire, liberar duas vezes devolve uma vaga, não-dono não ocupa vaga). Remover a
+aquisição de `Conferir` faz dois deles falharem. `registrador` de `documento_test.go` ganhou mutex.
+
+Limite conhecido: o semáforo é por processo, não por dono; uma sessão com várias abas pode ocupar
+as duas vagas e atrasar as demais (nenhum status novo; espera até o cliente cancelar).
+
+Segurança APROVA (17/12), sem CRÍTICO/ALTO. BAIXO aberto: cliente que desiste da fila vira 500 logado como Error (`esperar vaga: context canceled`), o que pode sujar alerta de 5xx; tratar `context.Canceled` em `TratarErro` é recorte próprio.
+
 ## Checkpoint 17/12/2026 — F4 parser de referências CONCLUÍDO (na main)
 
 Entregue: `domain/referencia` (`Analisar`, `Cruzar`) e a conferência usando a estrutura no

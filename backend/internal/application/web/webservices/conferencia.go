@@ -29,6 +29,7 @@ type ServicoConferencia struct {
 	documentos *documentoservice.Servico
 	leitor     LeitorObjetos
 	extrair    ExtratorDeTexto
+	limite     *LimiteSimultaneo
 }
 
 // NovoServicoConferencia monta o serviço de conferência.
@@ -37,6 +38,7 @@ func NovoServicoConferencia(
 	documentos *documentoservice.Servico,
 	leitor LeitorObjetos,
 	extrair ExtratorDeTexto,
+	limite *LimiteSimultaneo,
 ) (*ServicoConferencia, error) {
 	if catalogo == nil {
 		return nil, errors.NovoErroArgumentoNulo("catalogo")
@@ -50,7 +52,10 @@ func NovoServicoConferencia(
 	if extrair == nil {
 		return nil, errors.NovoErroArgumentoNulo("extrair")
 	}
-	return &ServicoConferencia{catalogo: catalogo, documentos: documentos, leitor: leitor, extrair: extrair}, nil
+	if limite == nil {
+		return nil, errors.NovoErroArgumentoNulo("limite")
+	}
+	return &ServicoConferencia{catalogo: catalogo, documentos: documentos, leitor: leitor, extrair: extrair, limite: limite}, nil
 }
 
 // Revistas lista as revistas que podem ser conferidas.
@@ -77,6 +82,15 @@ func (s *ServicoConferencia) Conferir(
 	if documento.Formato != vo.FormatoDocx {
 		return vazia, errors.NovoErroValidacao("formato", "apenas documentos docx podem ser conferidos")
 	}
+
+	// A vaga cobre leitura, extração e conferência: é aí que a memória cresce.
+	// Fica depois das checagens de revista, dono e formato, para quem não pode
+	// conferir não ocupar a fila.
+	liberar, err := s.limite.Adquirir(ctx)
+	if err != nil {
+		return vazia, err
+	}
+	defer liberar()
 
 	original, err := s.leitor.Obter(ctx, documento.ChaveStorage)
 	if err != nil {

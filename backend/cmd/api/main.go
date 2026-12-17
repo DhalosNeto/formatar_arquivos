@@ -44,6 +44,11 @@ var versao = "dev"
 // em andamento depois de receber SIGTERM.
 const prazoDesligamento = 20 * time.Second
 
+// conferenciasSimultaneas limita as conferências de revista em andamento no
+// processo. Cada uma chega a ~1,8 GB de heap com texto no teto; o mem_limit do
+// serviço api em deploy/docker-compose.yml é dimensionado a partir deste valor.
+const conferenciasSimultaneas = 2
+
 func main() {
 	if err := executar(); err != nil {
 		// O logger pode nem ter subido ainda, então este é o único lugar do
@@ -203,10 +208,14 @@ func montarDependencias(
 	if err != nil {
 		return root.Dependencias{}, err
 	}
+	limiteConferencias, err := webservices.NovoLimiteSimultaneo(conferenciasSimultaneas)
+	if err != nil {
+		return root.Dependencias{}, err
+	}
 	servicoConferencia, err := webservices.NovoServicoConferencia(catalogoRevistas, servicoDominio, clienteStorage,
 		func(docx []byte) ([]string, error) {
 			return ooxml.Paragrafos(bytes.NewReader(docx), int64(len(docx)))
-		})
+		}, limiteConferencias)
 	if err != nil {
 		return root.Dependencias{}, err
 	}
