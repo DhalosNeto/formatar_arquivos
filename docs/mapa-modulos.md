@@ -30,6 +30,7 @@ Medições históricas e limites da evidência: `docs/estado-do-backend.md`.
 - `domain/conferencia` (`Conferir`, `Revista`, `Regra`, `Catalogo`): motor de regras por tipo (tamanho, resumo, tabelas_figuras, citacoes, maiusculas_na_citacao) sobre parágrafos.
 - **Revista nova = arquivo novo** em `backend/revistas/<slug>.yaml` (embutido por `go:embed`, lido por `infra/revistas`); sem código. Tipo de regra novo é código, uma vez para todas.
 - `infra/ooxml/texto.go` (`Paragrafos`) · `webservices/conferencia.go` · `rotas/root/webrotas/revistas`.
+- Memória: `webservices/limite.go` (`LimiteSimultaneo`, `Adquirir(ctx)`) limita conferências simultâneas (`conferenciasSimultaneas` em `cmd/api/main.go`); `mem_limit` do `api` no compose.
 - Tela: `frontend/src/api/conferencia.ts`, `componentes/ConferenciaDeRevista.tsx`.
 
 ## MOD: referencia ✅ (parser de referências, NBR 6023, autores, título, ano, DOI, citação × lista)

@@ -74,8 +74,10 @@ func TestRotasDeConferencia(t *testing.T) {
 			}})
 			require.NoError(t, err)
 			leitor := &leitorFake{}
+			limite, err := webservices.NovoLimiteSimultaneo(1)
+			require.NoError(t, err)
 			servico, err := webservices.NovoServicoConferencia(catalogo, documentos, leitor,
-				func([]byte) ([]string, error) { return []string{"texto"}, nil })
+				func([]byte) ([]string, error) { return []string{"texto"}, nil }, limite)
 			require.NoError(t, err)
 
 			servidor := echo.New()

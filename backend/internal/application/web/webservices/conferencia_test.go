@@ -52,8 +52,10 @@ func TestConferirDocumento(t *testing.T) {
 	for _, caso := range casos {
 		t.Run(caso.nome, func(t *testing.T) {
 			leitor := &leitorFake{}
+			limite, err := webservices.NovoLimiteSimultaneo(1)
+			require.NoError(t, err)
 			servico, err := webservices.NovoServicoConferencia(catalogo, documentos, leitor,
-				func([]byte) ([]string, error) { return []string{"Resumo: texto"}, nil })
+				func([]byte) ([]string, error) { return []string{"Resumo: texto"}, nil }, limite)
 			require.NoError(t, err)
 
 			resposta, err := servico.Conferir(context.Background(), caso.dono, documento.ID, caso.revista)
