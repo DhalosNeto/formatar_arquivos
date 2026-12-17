@@ -506,8 +506,9 @@ func TestAnalisarCustoRepetido(t *testing.T) {
 			for range 500 {
 				referencia.Analisar(entrada)
 			}
-			if gasto := time.Since(inicio); gasto >= 3*time.Second {
-				t.Errorf("500 análises levaram %v, o limite é 3 s", gasto)
+			// Folgado: com -race a análise custa cerca de 10 vezes mais (0,5 s a 5,5 s).
+			if gasto := time.Since(inicio); gasto >= 15*time.Second {
+				t.Errorf("500 análises levaram %v, o limite é 15 s", gasto)
 			}
 		})
 	}
