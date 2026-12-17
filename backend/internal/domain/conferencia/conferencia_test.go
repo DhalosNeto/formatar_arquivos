@@ -202,3 +202,57 @@ func TestLimiteDeItensConferidos(t *testing.T) {
 		}
 	}
 }
+
+// conferirSoCitacoes devolve os achados das duas regras de citação.
+func conferirSoCitacoes(t *testing.T, paragrafos []string) (sem, nao conferencia.Achado) {
+	t.Helper()
+	achados := conferencia.Conferir(paragrafos, conferencia.Revista{Regras: []conferencia.Regra{{Tipo: conferencia.TipoCitacoes}}})
+	if len(achados) != 2 || achados[0].Regra != "citacoes_sem_referencia" || achados[1].Regra != "referencias_nao_citadas" {
+		t.Fatalf("esperava as duas regras de citação, obtive %d achados", len(achados))
+	}
+	return achados[0], achados[1]
+}
+
+func TestCruzamentoPelaEstrutura(t *testing.T) {
+	for _, caso := range []struct{ nome, frase, referencia, semReferencia, naoCitada string }{
+		{"F4-5i REIS não casa com FREITAS", "Segundo (REIS, 2020) o dado.",
+			"FREITAS, A. Um estudo qualquer sobre o tema. Revista, v. 1, 2020.", "REIS, 2020", "FREITAS, A."},
+		{"F4-5i ano do título não é o da obra", "Segundo (SILVA, 1964) o dado.",
+			"SILVA, A. O Brasil em 1964. Revista, v. 1, 2020.", "SILVA, 1964", "SILVA, A. O Brasil"},
+	} {
+		t.Run(caso.nome, func(t *testing.T) {
+			sem, nao := conferirSoCitacoes(t, []string{caso.frase, "Referências", caso.referencia})
+			if sem.Situacao != conferencia.Verificar || sem.Detalhe != caso.semReferencia {
+				t.Errorf("sem referência: %s %q, esperava verificar %q", sem.Situacao, sem.Detalhe, caso.semReferencia)
+			}
+			if nao.Situacao != conferencia.NaoCumpre || !strings.Contains(nao.Detalhe, caso.naoCitada) {
+				t.Errorf("não citada: %s %q, esperava nao_cumpre com %q", nao.Situacao, nao.Detalhe, caso.naoCitada)
+			}
+		})
+	}
+}
+
+func TestLimiteDeReferencias(t *testing.T) {
+	for _, caso := range []struct {
+		nome     string
+		total    int
+		situacao conferencia.Situacao
+		contem   string
+	}{
+		{"F4-6d no teto", 5000, conferencia.Cumpre, ""},
+		{"F4-6d acima do teto", 5001, conferencia.Verificar, "itens demais"},
+	} {
+		t.Run(caso.nome, func(t *testing.T) {
+			paragrafos := []string{"Segundo (SILVA, 2020) o dado.", "Referências"}
+			for range caso.total {
+				paragrafos = append(paragrafos, "SILVA, A. Um estudo. Revista, v. 1, 2020.")
+			}
+			sem, nao := conferirSoCitacoes(t, paragrafos)
+			for _, a := range []conferencia.Achado{sem, nao} {
+				if a.Situacao != caso.situacao || !strings.Contains(a.Detalhe, caso.contem) {
+					t.Errorf("%s: %s %.80q, esperava %s com %q", a.Regra, a.Situacao, a.Detalhe, caso.situacao, caso.contem)
+				}
+			}
+		})
+	}
+}

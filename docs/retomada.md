@@ -1,5 +1,37 @@
 # Retomada
 
+## Checkpoint 17/12/2026 — F4 parser de referências CONCLUÍDO (na main)
+
+Entregue: `domain/referencia` (`Analisar`, `Cruzar`) e a conferência usando a estrutura no
+lugar de `casa`. Spec `f4-parser-referencias` concluída, V1 a V7 passam em 17/12 (evidência
+na spec), inclusive `-race -short` dos dois pacotes em container. Fuzz de 16/12 sem falha.
+
+Validador APROVA e segurança APROVA (17/12), depois de corrigidos com teste antes: ano do
+título em autor institucional (F4-5l), ISSN lido como ano (F4-3g), memória em `Cruzar`
+(F4-6g). Pior caso medido em 17/12: 7,2 s para 5000 citações × 5000 referências.
+Próximo: os custos preexistentes abaixo
+(em sessão própria) e os formatadores ABNT/APA da F4.
+
+Limites conhecidos: `BRASIL. Ministério da Saúde. Boletim, v. 51, 2020.` lê o órgão como
+título sem marcar `Revisar`; "Dissertação de Mestrado, USP" com link sai Web, não Tese;
+sigla que só aparece no título ou na editora não casa quando o autor tem vírgula; "Revista, Cidade, v. 1"
+fica sem veículo e com `Revisar`. NBR 6023 segue sem fonte oficial: fixtures são formas usuais.
+
+Decisões: na dúvida a entrada sai literal com `Revisar`; sem ano extraído, qualquer ano
+do texto casa (não acusar por falha do parser); `______.` não herda o autor anterior.
+
+**Custos preexistentes, fora do recorte** (medidos pela segurança em 16/12):
+ALTO `extrairCitacoes` concatena `autores` em tempo quadrático (parágrafo
+`(a;a;…;2020)` de 400 KB leva 13 s, antes do teto de 5000); MÉDIO `conferirMaiusculas` e
+`conferirTabelasEFiguras` sem teto, O(n²); MÉDIO `Conferir` não recebe `ctx`.
+
+Frontend em 16/12 (`npm run lint`, `typecheck`, `npx vitest run`): limpo, 42 testes.
+`npm audit` aponta 6 vulnerabilidades (vite crítica, undici e source-map-js altas), não tratadas.
+
+Pendências herdadas da spec `f3-reenfileiramento-com-dono` (texto integral em
+`git show 954b84a:docs/spec-ativa.json`): TOCTOU da guarda, formatar com CDM antigo
+após falha, `MarcarFalha` que falha deixa o documento preso, tetos por dono (F7).
+
 ## Checkpoint 15/12/2026 — revistas como dados + teste de rota (branch conferencia-revista, sem commit)
 
 Revista deixou de ser código: `backend/revistas/*.yaml` (go:embed) → `infra/revistas.Carregar`

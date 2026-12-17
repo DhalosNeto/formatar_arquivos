@@ -32,6 +32,13 @@ Medições históricas e limites da evidência: `docs/estado-do-backend.md`.
 - `infra/ooxml/texto.go` (`Paragrafos`) · `webservices/conferencia.go` · `rotas/root/webrotas/revistas`.
 - Tela: `frontend/src/api/conferencia.ts`, `componentes/ConferenciaDeRevista.tsx`.
 
+## MOD: referencia ✅ (parser de referências, NBR 6023, autores, título, ano, DOI, citação × lista)
+
+- `domain/referencia/referencia.go`: `Analisar(entrada) Referencia` divide UMA entrada em `Segmento{Campo, Texto}` literais; `Texto()` devolve a entrada idêntica, `Valores(campo)` os trechos (nil se ausente). Na dúvida: literal, `Tipo` `Desconhecido`, `Revisar`.
+- `Cruzar(citacoes, referencias)`: índices das citações sem referência e das referências não citadas. Sem ano extraído, ou com autor institucional, qualquer ano do texto casa. `______.` não herda o autor anterior.
+- Limites: 4096 bytes e 100 autores por entrada; quantidades limitadas por quem chama (`conferencia`, 5000).
+- Consumidor: `domain/conferencia` (`conferirCitacoes`). Não há formatador ABNT/APA.
+
 ## MOD: rulesets-seed ✅
 **keywords:** ruleset, schema, YAML, seed, semear, checksum, imutabilidade, F3
 
