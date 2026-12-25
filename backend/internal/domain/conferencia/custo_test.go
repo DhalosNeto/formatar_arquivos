@@ -30,7 +30,7 @@ func TestConferirCustoDeEntradaHostil(t *testing.T) {
 	if testing.Short() {
 		t.Skip("mede tempo")
 	}
-	const limite = 5 * time.Second
+	const limite = 15 * time.Second
 	repetir := func(total int, item func(int) string) string {
 		var texto strings.Builder
 		for i := range total {

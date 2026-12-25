@@ -64,9 +64,9 @@ func lerParagrafos(conteudo io.Reader) ([]string, error) {
 			case ehElementoW(t.Name, "t"):
 				dentroDeTexto = true
 			case ehElementoW(t.Name, "br") && len(abertos) > 0:
-				abertos[len(abertos)-1].WriteByte('\n')
+				_ = abertos[len(abertos)-1].WriteByte('\n') // strings.Builder nunca falha
 			case ehElementoW(t.Name, "tab") && len(abertos) > 0 && len(t.Attr) == 0:
-				abertos[len(abertos)-1].WriteByte('\t')
+				_ = abertos[len(abertos)-1].WriteByte('\t')
 			}
 		case xml.EndElement:
 			switch {
@@ -81,7 +81,7 @@ func lerParagrafos(conteudo io.Reader) ([]string, error) {
 			}
 		case xml.CharData:
 			if dentroDeTexto && len(abertos) > 0 {
-				abertos[len(abertos)-1].Write(t)
+				_, _ = abertos[len(abertos)-1].Write(t)
 			}
 		}
 	}
