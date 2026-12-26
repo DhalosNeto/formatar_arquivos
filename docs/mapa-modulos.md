@@ -38,7 +38,8 @@ Medições históricas e limites da evidência: `docs/estado-do-backend.md`.
 - `domain/referencia/referencia.go`: `Analisar(entrada) Referencia` divide UMA entrada em `Segmento{Campo, Texto}` literais; `Texto()` devolve a entrada idêntica, `Valores(campo)` os trechos (nil se ausente). Na dúvida: literal, `Tipo` `Desconhecido`, `Revisar`.
 - `Cruzar(citacoes, referencias)`: índices das citações sem referência e das referências não citadas. Sem ano extraído, ou com autor institucional, qualquer ano do texto casa. `______.` não herda o autor anterior.
 - Limites: 4096 bytes e 100 autores por entrada; quantidades limitadas por quem chama (`conferencia`, 5000).
-- Consumidor: `domain/conferencia` (`conferirCitacoes`). Não há formatador ABNT/APA.
+- Consumidor: `domain/conferencia` (`conferirCitacoes`).
+- `domain/referencia/lista.go`: `Ordenar` (ordem alfabética, nil na dúvida), `Reconhecidas` (a lista sem confirmação pode mudar?), `Destaque` (trecho do título). Quem planeja é `formatador.ListaReferencias` (`Entradas` confirmadas, `Automatica`); quem aplica no DOCX é `infra/ooxml/lista_referencias.go`, última etapa de `AplicarPlano`. Perfil: `lista_referencias` em `abnt-14724/v4.yaml`. Não há formatador de citações nem APA.
 
 ## MOD: rulesets-seed ✅
 **keywords:** ruleset, schema, YAML, seed, semear, checksum, imutabilidade, F3

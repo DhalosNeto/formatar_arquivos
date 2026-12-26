@@ -501,3 +501,29 @@ func TestDefinicaoEntrelinhaPorPapelAceitaSoOsQuatroPapeisDeExcecao(t *testing.T
 		})
 	}
 }
+
+// ---------------------------------------------------------------------------
+// RECORTE f4-lista-abnt-docx — C1, critério A3
+// ---------------------------------------------------------------------------
+
+func TestDefinicaoListaReferencias(t *testing.T) {
+	comLista := func(alinhamento string, espaco float64) Definicao {
+		definicao := definicaoSintetica()
+		definicao.ListaReferencias = &ListaReferencias{Alinhamento: alinhamento, EspacoEntrePT: espaco}
+		return definicao
+	}
+	for _, alinhamento := range []string{"esquerda", "direita", "centralizado", "justificado"} {
+		require.NoError(t, comLista(alinhamento, 12).Validar(), "pré-condição: lista válida")
+	}
+	t.Run("A3/espaço zero", func(t *testing.T) { assert.NoError(t, comLista("esquerda", 0).Validar()) })
+
+	for nome, definicao := range map[string]Definicao{
+		"A3/alinhamento":     comLista("meio", 12),
+		"A3/espaço negativo": comLista("esquerda", -1),
+		"A3/espaço NaN":      comLista("esquerda", math.NaN()),
+		"A3/espaço infinito": comLista("esquerda", math.Inf(1)),
+		"A3/espaço estouro":  comLista("esquerda", 1e12),
+	} {
+		t.Run(nome, func(t *testing.T) { exigirCampoInvalido(t, definicao.Validar(), "lista_referencias") })
+	}
+}

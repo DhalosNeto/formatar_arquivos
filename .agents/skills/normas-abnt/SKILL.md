@@ -96,18 +96,85 @@ escolha **institucional** de quem submete — regimento do programa ou diretriz 
 periódico —, e um perfil que os preencha NÃO pode alegar que o valor é
 normativo. Perguntar ao usuário, nunca derivar.
 
+## ABNT NBR 6023:2025 (referências) e NBR 10520:2023 (citações)
+
+> Lido em 25/12/2026. **Fonte secundária:** guias de bibliotecas universitárias, não o
+> texto da norma, que a ABNT vende. Um perfil que use estes valores declara o guia como
+> fonte, não "conforme a norma". Item que nenhum guia diz é pendência.
+
+Fontes: **[UFU]** Elaboração de referências, ABNT NBR 6023/2025, slides, jul. 2025
+(bibliotecas.ufu.br, `referencias_julho_25_1.pdf`; o número é o do slide) · **[ECA]**
+NBR 6023 Atualização 2025, ECA/USP (eca.usp.br, `NBR 6023_2025.pdf`) · **[UFC]** Guia de
+citações 2025, UFC (biblioteca.ufc.br, `guianormalizacaocitacoes2025.pdf`; número de seção).
+
+### Referências
+
+| Item | Regra | Fonte |
+|---|---|---|
+| Edição vigente | 3ª edição, 2025 | [UFU] 46 |
+| Autor | SOBRENOME em maiúsculas, vírgula, prenome por extenso ou abreviado | [UFU] 5 |
+| Vários autores | separados por "; " | [UFU] 8 |
+| Quatro ou mais | convém indicar todos; é **permitido** só o primeiro + "et al." | [UFU] 8-9 |
+| Responsável por coletânea | "(org.)", no singular e em minúsculas, mesmo havendo vários | [UFU] 17 |
+| Sem autoria | entrada pelo título, primeira palavra em maiúsculas (com artigo/monossílabo) e **sem** destaque | [UFU] 10 |
+| Destaque | negrito, itálico ou sublinhado, à escolha e **uniforme**; subtítulo fica fora, após ":" | [UFU] 11 |
+| O que se destaca | livro, tese: título da obra · capítulo: título da obra depois de "In:" · artigo: título do **periódico** | [UFU] 11, 18, 21 |
+| Livro | AUTOR. Título: subtítulo. edição. Local: Editora, data. | [UFU] 16 |
+| Capítulo | AUTOR. Título. In: AUTOR. Título da obra: subtítulo. edição. Local: Editora, data. páginas | [UFU] 18 |
+| Artigo | AUTOR. Título. Periódico, Local, v., n., p., data. | [UFU] 21 |
+| Tese, TCC | AUTOR. Título. Ano de entrega. Tipo (Grau) – Vínculo, local, ano. | [UFU] 20 |
+| Página de site | AUTOR. Título. Nome do site, Local, data. | [UFU] 36 |
+| Meio eletrônico | "DOI: …", depois "Disponível em: URL. Acesso em: data." | [UFU] 22-23, [ECA] 7.7.6 |
+| Sem local / sem editora | [S. l.] / [s. n.]; os dois: [S. l.: s. n.] | [UFU] 13-14 |
+| Data | sempre há data; na falta, aproximada: [2018?], [2017], [ca. 2015], [200-], [201-?] | [UFU] 15 |
+| Lista | espaço simples, alinhada à **esquerda**, uma linha simples em branco entre entradas | [UFU] 44 |
+| Ordem | alfabética, no sistema autor-data | [UFU] 43 |
+
+**Não consta nos guias:** traço "______." para autor repetido (o exemplo [UFU] 45 repete o
+nome por extenso), "[s.d.]", desempate da ordem alfabética, tratamento de acento e hífen
+na ordenação. Não inventar.
+
+### Citações no texto (autor-data)
+
+| Item | Regra | Fonte |
+|---|---|---|
+| Caixa do nome | maiúsculas/minúsculas **também entre parênteses**: (Silva, 2020). A forma (SILVA, 2020) é da edição de 2002 | [UFC] 3.1 |
+| Instituição | nome em maiúsculas/minúsculas | [UFC] 3.1 |
+| Dois ou três autores | entre parênteses, "; "; na frase, vírgula e "e" | [UFC] 3.1.1 |
+| Mais de três | todos, ou o primeiro + "et al."; padronizar no documento | [UFC] 3.1.1.5 |
+| Mesmo autor e ano | letra minúscula após o ano, sem espaço: 2021a | [UFC] 3.1.1.7 |
+| Várias obras | separadas por "; "; ordem alfabética é recomendação | [UFC] 3.1.1 |
+| Página | (Silva, 2020, p. 10); obrigatória na direta, opcional na indireta | [UFC] 2, 3.1 |
+| apud | (Eco, 1983, p. 121 apud Koche, 2009, p. 147) | [UFC] 2.3.3 |
+
+A diretriz da **revista** prevalece: a Mercator pede maiúsculas entre parênteses.
+
 ## APA 7
 
-> **PENDENTE — a preencher com a fonte oficial.** Mesma regra acima.
+> Lido em 25/12/2026. Fonte **oficial**: guias da APA (apastyle.apa.org,
+> `instructional-aids/`): **[RG]** `reference-guide.pdf` e **[RE]** `reference-examples.pdf`,
+> que remetem às seções 10.1 a 10.16 do Publication Manual.
 
-| Item | Valor | Fonte |
+| Item | Regra | Fonte |
 |---|---|---|
-| Margens (todas) | _(a preencher)_ | |
-| Fonte e corpo | _(a preencher)_ | |
-| Entrelinha | _(a preencher)_ | |
-| Recuo de primeira linha | _(a preencher)_ | |
-| Referências (recuo hanging) | _(a preencher)_ | |
-| Níveis de título | _(a preencher)_ | |
+| Autor | Sobrenome, vírgula, iniciais com espaço: "Silva, A. B." | [RG] |
+| Vários autores | vírgula e "&" antes do último | [RG], [RE] |
+| Ano | entre parênteses, logo após os autores, seguido de ponto | [RG] |
+| Caixa do título | só a primeira palavra, a primeira depois de ":" e nomes próprios; periódico mantém as maiúsculas | [RG] |
+| Artigo | Autor (Ano). Título. *Periódico*, *volume*(número), 10–20. DOI | [RG] 10.1 |
+| Livro | Autor (Ano). *Título* (2nd ed.). Editora. DOI ou URL | [RG] 10.2 |
+| Capítulo | Autor (Ano). Título. In A. Organizador (Ed.), *Livro* (pp. 10–20). Editora. | [RG] 10.3 |
+| Tese | Autor (Ano). *Título* [Doctoral dissertation, Universidade]. Repositório. | [RE] 10.6 |
+| Página web | Autor (Ano, mês dia). *Título*. Site. URL | [RE] 10.16 |
+| Sem data | (n.d.) | [RE] |
+| Local da editora | não entra | [RG] |
+| Páginas | meia-risca, sem espaços | [RG] |
+| DOI e URL | DOI como https://doi.org/…; sem ponto final | [RG] |
+| Data de acesso | só em página que muda: "Retrieved mês dia, ano, from URL" | [RE] 10.16 |
+
+**Não consta nestes dois guias** (as páginas HTML do site não puderam ser lidas):
+citações no texto, limite de autores, recuo e espaçamento da lista, desempate da ordem e
+como traduzir "&", "In", "Eds.", "n.d." num trabalho em português.
 
 ---
 

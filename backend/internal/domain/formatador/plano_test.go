@@ -16,6 +16,7 @@ package formatador
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/daniel-halos/formatador/internal/domain/cdm"
@@ -701,4 +702,160 @@ func TestPlanejarMantemDisjuncaoSobIndiceAdversarial(t *testing.T) {
 		{Papel: cdm.Referencia, Entrelinha: 1.0, Referencias: []int{7}},
 	}, plano.EntrelinhaPorPapel,
 		"os blocos de origem heurística (legenda 0,8 e citação 0,5) ficam fora do plano inteiro, e nenhum grupo de seção é emitido")
+}
+
+// ---------------------------------------------------------------------------
+// RECORTE f4-lista-abnt-docx — C4, critérios P1, P2, P4 e P5
+// ---------------------------------------------------------------------------
+
+var listaDoPerfil = ruleset.ListaReferencias{Alinhamento: "esquerda", EspacoEntrePT: 12}
+
+func definicaoComLista() ruleset.Definicao {
+	definicao := definicaoComEntrelinhaPorPapel(map[string]float64{"referencia": 1})
+	copia := listaDoPerfil
+	definicao.ListaReferencias = &copia
+	return definicao
+}
+
+func blocoTexto(papel cdm.Papel, refXML int, origem cdm.Origem, texto string) cdm.Bloco {
+	bloco := blocoOrigem(papel, refXML, 0.99, origem)
+	bloco.TextoResumo = texto
+	return bloco
+}
+
+// conferirLista: esperada nil exige Plano.ListaReferencias nil. Slice vazia e
+// slice nil são o mesmo resultado para quem consome o plano.
+func conferirLista(t *testing.T, definicao ruleset.Definicao, blocos []cdm.Bloco, esperada *ListaReferencias) {
+	t.Helper()
+	indice := indiceValido(blocos...)
+	require.NoError(t, indice.Validar(), "pré-condição: índice válido")
+	original := slices.Clone(blocos)
+	plano, err := Planejar(indice, definicao)
+	require.NoError(t, err)
+	assert.Equal(t, original, blocos, "Planejar não reordena o índice de quem chama")
+	if esperada == nil {
+		assert.Nil(t, plano.ListaReferencias)
+		return
+	}
+	require.NotNil(t, plano.ListaReferencias)
+	obtida := *plano.ListaReferencias
+	assert.Equal(t, append([]int{}, esperada.Entradas...), append([]int{}, obtida.Entradas...), "Entradas")
+	assert.Equal(t, append([]int{}, esperada.Automatica...), append([]int{}, obtida.Automatica...), "Automatica")
+	assert.Equal(t, listaDoPerfil, obtida.Perfil)
+	assert.Equal(t, 1.0, obtida.Entrelinha)
+	// Ordenar só tem significado para as confirmadas.
+	if len(esperada.Entradas) > 0 {
+		assert.Equal(t, esperada.Ordenar, obtida.Ordenar, "Ordenar")
+	}
+}
+
+func TestPlanejarListaConfirmada(t *testing.T) {
+	const texto = "SILVA, A. Solo. Revista, v. 1, 2020."
+	const titulo = "REFERÊNCIAS"
+	usuario, estilo, heuristica, llm := cdm.OrigemUsuario, cdm.OrigemEstiloDocx, cdm.OrigemHeuristica, cdm.OrigemLLM
+	ref := func(refXML int, origem cdm.Origem) cdm.Bloco {
+		return blocoTexto(cdm.Referencia, refXML, origem, texto)
+	}
+	semLista := definicaoComLista()
+	semLista.ListaReferencias = nil
+
+	for _, caso := range []struct {
+		nome      string
+		definicao ruleset.Definicao
+		blocos    []cdm.Bloco
+		esperada  *ListaReferencias
+	}{
+		{"P1/usuário", definicaoComLista(), []cdm.Bloco{ref(5, usuario), ref(3, usuario), ref(4, usuario), blocoTexto(cdm.Referencia, 6, usuario, "  ")},
+			&ListaReferencias{Entradas: []int{3, 4, 5}, Ordenar: true}},
+		{"P1/estilo", definicaoComLista(), []cdm.Bloco{ref(5, estilo), ref(3, estilo), ref(4, estilo), blocoTexto(cdm.Referencia, 6, estilo, "  ")},
+			&ListaReferencias{Entradas: []int{3, 4, 5}, Ordenar: true}},
+		{"P2/a perfil sem lista", semLista, []cdm.Bloco{blocoTexto(cdm.Paragrafo, 2, estilo, titulo), ref(3, usuario), ref(4, usuario), ref(5, usuario)}, nil},
+		{"P2/b heurística", definicaoComLista(), []cdm.Bloco{ref(3, heuristica), ref(4, heuristica), ref(5, heuristica)}, nil},
+		{"P2/c LLM", definicaoComLista(), []cdm.Bloco{ref(3, llm), ref(4, llm), ref(5, llm)}, nil},
+		{"P2/d uma sem confirmação", definicaoComLista(), []cdm.Bloco{ref(3, usuario), ref(4, heuristica), ref(5, usuario)},
+			&ListaReferencias{Entradas: []int{3, 5}}},
+		{"P2/e sem confirmação e sem texto", definicaoComLista(), []cdm.Bloco{ref(3, usuario), blocoTexto(cdm.Referencia, 4, heuristica, ""), ref(5, usuario)},
+			&ListaReferencias{Entradas: []int{3, 5}, Ordenar: true}},
+	} {
+		t.Run(caso.nome, func(t *testing.T) { conferirLista(t, caso.definicao, caso.blocos, caso.esperada) })
+	}
+
+	t.Run("P1/sem entrelinha declarada e sem alias", func(t *testing.T) {
+		definicao := definicaoComLista()
+		definicao.EntrelinhaPorPapel = nil
+		plano, err := Planejar(indiceValido(ref(3, usuario)), definicao)
+		require.NoError(t, err)
+		require.NotNil(t, plano.ListaReferencias)
+		assert.Zero(t, plano.ListaReferencias.Entrelinha)
+		plano.ListaReferencias.Perfil.Alinhamento = "direita"
+		assert.Equal(t, listaDoPerfil, *definicao.ListaReferencias, "o plano não aliasa a definição")
+	})
+}
+
+func TestPlanejarListaSemConfirmacao(t *testing.T) {
+	const texto = "SILVA, A. Solo. Revista, v. 1, 2020."
+	usuario, estilo, heuristica, llm := cdm.OrigemUsuario, cdm.OrigemEstiloDocx, cdm.OrigemHeuristica, cdm.OrigemLLM
+	// base é o cenário P4(a); cada caso troca ou acrescenta blocos por RefXML.
+	base := func(trocas ...cdm.Bloco) []cdm.Bloco {
+		blocos := []cdm.Bloco{
+			blocoTexto(cdm.Paragrafo, 2, estilo, " Referências "),
+			blocoTexto(cdm.Referencia, 3, heuristica, texto),
+			blocoTexto(cdm.Referencia, 4, heuristica, texto),
+			blocoTexto(cdm.Referencia, 5, heuristica, ""),
+			blocoTexto(cdm.Referencia, 6, heuristica, texto),
+		}
+		for _, troca := range trocas {
+			posicao := slices.IndexFunc(blocos, func(b cdm.Bloco) bool { return b.RefXML == troca.RefXML })
+			if posicao < 0 {
+				blocos = append(blocos, troca)
+				continue
+			}
+			blocos[posicao] = troca
+		}
+		return blocos
+	}
+	ref := func(refXML int, origem cdm.Origem) cdm.Bloco {
+		return blocoTexto(cdm.Referencia, refXML, origem, texto)
+	}
+	invertidos := base()
+	slices.Reverse(invertidos)
+	automatica := &ListaReferencias{Automatica: []int{3, 4, 6}}
+
+	for _, caso := range []struct {
+		nome     string
+		blocos   []cdm.Bloco
+		esperada *ListaReferencias
+	}{
+		{"P4/a heurística", base(), automatica},
+		{"P4/b LLM", base(ref(3, llm), ref(4, llm), blocoTexto(cdm.Referencia, 5, llm, ""), ref(6, llm)), automatica},
+		{"P4/c origens misturadas", base(ref(3, usuario), ref(4, llm)), &ListaReferencias{Automatica: []int{3, 4, 6}, Entradas: []int{3}}},
+		{"P4/d título como seção do LLM", base(blocoTexto(cdm.Secao(1), 2, llm, " Referências ")), automatica},
+		{"P4/e seção declarada termina a região", base(blocoTexto(cdm.Secao(1), 7, estilo, "Notas"), blocoTexto(cdm.Paragrafo, 8, estilo, "texto")), automatica},
+		{"P4/e seção confirmada termina a região", base(blocoTexto(cdm.Secao(1), 7, usuario, "Notas"), blocoTexto(cdm.Paragrafo, 8, estilo, "texto")), automatica},
+		{"P4/f índice fora de ordem", invertidos, automatica},
+		{"P4/g citação pelo recuo", base(blocoTexto(cdm.Citacao, 4, heuristica, texto)), automatica},
+		{"P4/h todas confirmadas", base(ref(3, usuario), ref(4, usuario), blocoTexto(cdm.Referencia, 5, usuario, ""), ref(6, usuario)),
+			&ListaReferencias{Entradas: []int{3, 4, 6}, Ordenar: true}},
+		{"P4/título como referência do LLM, entradas confirmadas", base(blocoTexto(cdm.Referencia, 2, llm, "REFERÊNCIAS"), ref(3, usuario), ref(4, usuario), ref(6, usuario)),
+			&ListaReferencias{Entradas: []int{3, 4, 6}, Ordenar: true}},
+		{"P4/título como referência confirmada", base(blocoTexto(cdm.Referencia, 2, usuario, "REFERÊNCIAS")), automatica},
+		{"P4/referência não confirmada fora da região", base(ref(1, heuristica)), automatica},
+		{"P4/rótulo REFERENCIAS", base(blocoTexto(cdm.Paragrafo, 2, estilo, "REFERENCIAS")), automatica},
+		{"P4/rótulo References", base(blocoTexto(cdm.Paragrafo, 2, estilo, "References")), automatica},
+
+		{"P5/a parágrafo do LLM", base(blocoTexto(cdm.Paragrafo, 4, llm, texto)), nil},
+		{"P5/b seção do LLM", base(blocoTexto(cdm.Secao(1), 4, llm, texto)), nil},
+		{"P5/c seção da heurística", base(blocoTexto(cdm.Secao(1), 4, heuristica, texto)), nil},
+		{"P5/seção sem texto", base(blocoTexto(cdm.Secao(1), 5, heuristica, "")), nil},
+		{"P5/d dois títulos", base(blocoTexto(cdm.Secao(1), 7, estilo, "REFERENCES"), ref(8, heuristica)), nil},
+		{"P5/e outro título", base(blocoTexto(cdm.Paragrafo, 2, estilo, "RESUMO")), nil},
+		{"P5/e título não previsto", base(blocoTexto(cdm.Paragrafo, 2, estilo, "REFERÊNCIAS BIBLIOGRÁFICAS")), nil},
+		{"P5/f confirmada fora da região", base(ref(1, usuario)), &ListaReferencias{Entradas: []int{1}}},
+		{"P5/f confirmada depois da região", base(blocoTexto(cdm.Secao(1), 7, estilo, "Notas"), ref(8, usuario)), &ListaReferencias{Entradas: []int{8}}},
+		{"P5/legenda da heurística", base(blocoTexto(cdm.Legenda, 4, heuristica, texto)), nil},
+		{"P5/citação declarada", base(blocoTexto(cdm.Citacao, 4, estilo, texto)), nil},
+		{"P5/citação do LLM", base(blocoTexto(cdm.Citacao, 4, llm, texto)), nil},
+	} {
+		t.Run(caso.nome, func(t *testing.T) { conferirLista(t, definicaoComLista(), caso.blocos, caso.esperada) })
+	}
 }

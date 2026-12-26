@@ -1,0 +1,101 @@
+# Perfil da ABNT NBR 14724:2024 — Trabalhos acadêmicos — com a lista de
+# referências segundo um guia da NBR 6023:2025.
+#
+# IMUTÁVEL depois de semeado: um documento formatado guarda slug + versão.
+# Mudança de diretriz cria v5.yaml, nunca edita este arquivo.
+#
+# DUAS FONTES, de peso diferente:
+#   - NBR 14724:2024: cada valor é rastreável à seção citada ao lado dele;
+#   - lista_referencias: FONTE SECUNDÁRIA, não o texto da NBR 6023. [UFU] é
+#     "Elaboração de referências, ABNT NBR 6023/2025", Bibliotecas UFU, slides,
+#     jul. 2025; o número é o do slide.
+# O que nenhuma delas diz está marcado como ESCOLHA DESTE PERFIL.
+#
+# registro_verificado: false — `fonte` aponta para a página inicial do catálogo
+# oficial, não para o registro individual da norma, cuja URL permanente não foi
+# confirmada. Não existe chave para isso: o schema tem additionalProperties
+# false, então o rastro fica neste comentário e o identificador citável vai em
+# `nome`, o único campo que chega à tela.
+#
+# O QUE ESTE PERFIL NÃO COBRE, para ninguém o ler como "ABNT completa":
+#   - início da numeração na 1ª folha TEXTUAL (§5.3): o CDM não distingue
+#     capa e pré-textuais, então todas as páginas saem numeradas; documento que
+#     já tem cabeçalho ou rodapé fica como está, sem numeração nova;
+#   - filete de 5 cm e fonte menor da nota de rodapé (§5.2.1);
+#   - "natureza do trabalho" em espaço simples (§5.2): o CDM não tem esse papel;
+#   - citações (NBR 10520), a que a 14724 remete;
+#   - o TEXTO das referências (NBR 6023): elementos, pontuação e caixa saem como
+#     o autor escreveu; só mudam ordem, destaque e parágrafo;
+#   - fonte, tamanho e recuo das entradas da lista;
+#   - destaque UNIFORME, que o guia pede ([UFU] 11): artigo na forma "Revista,
+#     Local, v. 1" sai sem negrito, porque o local não se distingue do nome.
+slug: abnt-14724
+versao: 4
+nome: "ABNT NBR 14724:2024 com lista de referências segundo o guia UFU da NBR 6023:2025"
+fonte: https://www.abntcatalogo.com.br/
+pagina:
+  # A4 (§5.1).
+  largura_cm: 21.0
+  altura_cm: 29.7
+  margens:
+    # §5.1, alínea a): anverso — esquerda e superior 3 cm, direita e inferior 2 cm.
+    superior_cm: 3
+    inferior_cm: 2
+    esquerda_cm: 3
+    direita_cm: 2
+  # §5.3 — canto superior direito, a 2 cm da borda superior. O "a 2 cm da borda
+  # direita" é dado pela margem direita acima.
+  numeracao:
+    distancia_superior_cm: 2
+    # ESCOLHA DESTE PERFIL: a norma pede "tamanho menor e uniforme" que 12, sem
+    # fixar o número.
+    tamanho_pt: 10
+corpo:
+  # §5.1 — "fonte tamanho 12" para o texto.
+  tamanho_pt: 12
+  # §5.2 — entrelinha 1,5 no texto.
+  entrelinha: 1.5
+  # As cinco chaves abaixo são OMITIDAS DELIBERADAMENTE: a norma é silente
+  # nelas, e ausência da chave significa "preserve o que o documento tem".
+  #
+  # fonte: a 14724:2024 define o TAMANHO, não a família — não há menção a
+  #   Times New Roman nem a Arial em nenhum ponto do texto normativo.
+  # alinhamento: a norma não prescreve alinhamento do texto corrido.
+  # recuo_cm: a norma não define recuo de primeira linha; a palavra "recuo"
+  #   não aparece no texto normativo.
+  # espaco_antes_pt: a norma não define espaço antes do parágrafo.
+  # espaco_depois_pt: a norma não define espaço depois do parágrafo.
+# §5.2 — espaço SIMPLES nas citações diretas com mais de três linhas, notas de
+# rodapé, referências, legendas e fontes. O motor só altera bloco cujo papel o
+# documento declarou (estilo) ou o dono confirmou. Limites conhecidos:
+#   - SUPER-APLICA em citação: não conta linhas renderizadas, então uma citação
+#     curta com estilo de citação também vai para espaço simples (aceito);
+#   - legenda vem de heurística: só muda após confirmação;
+#   - referência também, com UMA exceção: a lista sob o título REFERÊNCIAS muda
+#     sem confirmação, com a medida abaixo e as de lista_referencias, quando todas
+#     as entradas são reconhecidas; se uma falhar, a lista inteira fica como está;
+#   - nota_rodape: as notas vivem em footnotes.xml, que o motor não toca;
+#   - análise antiga pode trazer citação adivinhada pelo recuo como declarada;
+#     reanalisar o documento corrige (não há migração do CDM persistido).
+entrelinha_por_papel:
+  citacao: 1
+  referencia: 1
+  legenda: 1
+  nota_rodape: 1
+# Lista de referências. A presença do objeto liga também a ordem alfabética e o
+# destaque:
+#   - ordem alfabética, no sistema autor-data ([UFU] 43). ESCOLHA DESTE PERFIL: o
+#     guia não trata de acento, hífen, apóstrofo nem desempate. Aqui acento e
+#     apóstrofo são ignorados, hífen vale espaço, sobrenome simples precede o
+#     composto e empate mantém a ordem do documento;
+#   - destaque no título da obra em livro e tese ([UFU] 11), no da obra depois de
+#     "In:" em capítulo ([UFU] 18) e no do periódico em artigo ([UFU] 21), sem o
+#     subtítulo ([UFU] 11). ESCOLHA DESTE PERFIL: negrito; o guia também admite
+#     itálico e sublinhado. Página da web e entrada em dúvida ficam sem destaque.
+lista_referencias:
+  # Alinhada à esquerda ([UFU] 44).
+  alinhamento: esquerda
+  # "Uma linha simples em branco entre entradas" ([UFU] 44; NBR 14724 §5.2).
+  # ESCOLHA DESTE PERFIL: 12 pt depois da entrada fazem as vezes da linha simples
+  # de corpo 12; antes de parágrafo vazio, que já é a linha, o espaço é 0.
+  espaco_entre_pt: 12

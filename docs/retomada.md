@@ -1,5 +1,39 @@
 # Retomada
 
+## Checkpoint 25/12/2026 — F4 formatadores ABNT/APA: lista ABNT pronta (na main)
+
+Pedido do usuário: formatadores até o DOCX, com fonte buscada na web. Regras e fontes em
+`.agents/skills/normas-abnt/SKILL.md`: NBR 6023:2025 e 10520:2023 por guias de biblioteca
+(secundária), APA 7 por dois guias oficiais.
+
+Recortes, nesta ordem, cada um de ponta a ponta até o DOCX:
+1. **Lista ABNT:** destaque do título certo (periódico, livro, obra após "In:"), ordem
+   alfabética, espaço simples e alinhamento à esquerda. **O texto da entrada não muda**: o
+   parser já lê ABNT, então só a ordem dos parágrafos e a formatação mudam. Entrada com
+   `Revisar` não recebe destaque. Perfil novo `abnt-14724/v4.yaml` (v1 a v3 são imutáveis).
+2. **Citações ABNT** no texto conforme a 10520:2023; a revista pode pedir maiúsculas.
+3. **APA 7:** reescreve a entrada. Exige ler volume, número, editora e organizador (hoje
+   literais) e tirar a caixa alta do sobrenome, que perde informação (McDonald, IBGE).
+
+**Recorte 1 concluído**, spec `f4-lista-abnt-docx` (34 critérios, V1 a V7 passaram, com
+`-race` e lint na versão final). Validador e segurança APROVAM; 151 mutações, as 9 que
+sobraram são equivalentes ou deliberadas. Exemplo sintético aberto no Word: correto.
+**Decisão do usuário:** a lista muda sem confirmação só com o título REFERÊNCIAS e o autor de
+todas as entradas reconhecido; senão a lista inteira fica intacta.
+
+Limites conhecidos, do mais visível ao menos:
+- artigo com local ("Revista, Local, v. 1", a forma do guia) e página web saem sem negrito;
+- campos do Zotero/Mendeley, numeração automática e alterações controladas travam a lista;
+- "REFERÊNCIAS BIBLIOGRÁFICAS" e "7 REFERÊNCIAS" não abrem região;
+- a API não avisa quando a lista ficou como estava;
+- não rodados: integração com Postgres, PDF ponta a ponta, pico de memória do worker.
+
+Deploy: atualizar todos os workers ANTES de `make seed` com o v4 e não voltar o binário depois.
+O v4 ainda não foi semeado. Próximo: destaque do artigo com local, depois recorte 2.
+
+ADR 0001 já admite reordenar blocos e reformatar referências como transformações declaradas.
+CI verde em `0b4af61` (25/12), a primeira vez.
+
 ## Checkpoint 17/12/2026 — custos quadráticos da conferência (na main)
 
 `GET /v1/documentos/{id}/conferencia` não tem mais custo quadrático conhecido:

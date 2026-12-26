@@ -10,8 +10,9 @@ import (
 
 // AplicarPlano executa um formatador.Plano sobre o pacote: a página nas seções
 // correntes; nos ordinais de plano.ReferenciasCorpo, as propriedades de corpo
-// que o perfil DECLARA; e, por fim, a entrelinha de cada grupo de
-// plano.EntrelinhaPorPapel nos ordinais dele. ReferenciasCorpo vazio aplica
+// que o perfil DECLARA; a entrelinha de cada grupo de
+// plano.EntrelinhaPorPapel nos ordinais dele; e, por último, a lista de
+// referências, que troca parágrafos de lugar. ReferenciasCorpo vazio aplica
 // somente a página, e lista de grupos vazia ou nil mantém o comportamento
 // anterior a este campo byte a byte.
 //
@@ -89,6 +90,11 @@ func (documento *Documento) AplicarPlano(plano formatador.Plano, ausentes Margen
 	// recusa também não deixa delta.
 	for _, grupo := range plano.EntrelinhaPorPapel {
 		etapas = append(etapas, func() error { return copia.AplicarEntrelinha(grupo.Referencias, grupo.Entrelinha) })
+	}
+	// ÚLTIMA: as outras etapas usam os ordinais originais, e esta permuta
+	// parágrafos.
+	if plano.ListaReferencias != nil {
+		etapas = append(etapas, func() error { return copia.aplicarListaReferencias(*plano.ListaReferencias) })
 	}
 	for _, etapa := range etapas {
 		if err := etapa(); err != nil {

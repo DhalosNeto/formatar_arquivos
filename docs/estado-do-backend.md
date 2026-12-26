@@ -1401,7 +1401,7 @@ e os limites da comparação otimista estão nas pendências abaixo.
 | **F1** Ingestão e preview | upload, storage, conversão síncrona, listagem | ✅ funcional fechada; sem prontidão de produção |
 | **F2** Parser e CDM | `ooxml.Abrir`/`Salvar`, CDM, heurística | ✅ escopo funcional entregue; suíte global e integração Postgres verdes; delta PATCH/GET auditado |
 | **F3** Motor de formatação | ruleset, mutadores OOXML, ABNT 14724 | 🟢 **engenharia COMPLETA em 15/10**: mutadores, plano, leitura de perfil, gate de inativo, formatação ponta a ponta pelo worker, endpoint `POST /formatar` e `GET /formatado`, campos silentes no ruleset e o primeiro perfil normativo real (`rulesets/abnt-14724/v1.yaml`), com integração executada. O perfil cobre §5.1 e §5.2 no que o motor aplica; paginação (§5.3), nota de rodapé (§5.2.1), exceções de espaço simples da §5.2 e as NBR 10520/6023 seguem fora |
-| **F4** Citações e referências | parser, ABNT 6023/10520, APA 7 | ⬜ não iniciada |
+| **F4** Citações e referências | parser, ABNT 6023/10520, APA 7 | 🟡 parser, detecção cruzada e lista de referências ABNT no DOCX (`abnt-14724/v4.yaml`); faltam citações no texto e APA 7 |
 | **F5** LLM fallback | cliente Anthropic, limiar, teto de custo | ⬜ não iniciada |
 | **F6** Revistas reais | tabelas/figuras, rulesets de periódicos | ⬜ não iniciada |
 | **F7** Auth e formatos extras | JWT, rate limit, LaTeX, entrada PDF | ⬜ não iniciada |

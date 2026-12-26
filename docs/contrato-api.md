@@ -219,10 +219,20 @@ catálogo.
 
 #### Limites que você precisa conhecer antes de construir tela
 
-1. **Nenhum perfil cobre uma norma inteira.** O `abnt-14724` v3 aplica margens,
-   entrelinha, as exceções da §5.2 e numeração de página (todas as páginas,
-   inclusive capa; documento com cabeçalho ou rodapé não é numerado); citações e
-   referências ficam de fora. Nada aqui afirma conformidade.
+1. **Nenhum perfil cobre uma norma inteira.** O `abnt-14724` v4 aplica margens,
+   entrelinha, as exceções da §5.2, numeração de página (todas as páginas,
+   inclusive capa; documento com cabeçalho ou rodapé não é numerado) e a lista de
+   referências: ordem alfabética, título em negrito, espaço simples, alinhamento à
+   esquerda e espaço entre entradas. **O texto das referências não muda**, e
+   citações ficam de fora. Nada aqui afirma conformidade.
+
+   A lista muda **sem confirmação** só quando está sob o título `REFERÊNCIAS` e
+   todas as entradas têm autor reconhecido e data. Se uma falhar, ou houver
+   numeração automática, campo do Word (Zotero, Mendeley) ou alteração controlada,
+   a lista inteira fica como estava, sem erro: a API não avisa hoje. Entradas
+   confirmadas por `PATCH /estrutura` recebem a formatação mesmo quando a ordem
+   não pode mudar. Artigo com local ("Revista, São Paulo, v. 1") e página da web
+   ficam sem negrito.
 2. **202 não garante que a formatação vá acontecer.** As pré-condições são
    reavaliadas pelo worker no momento da execução, sobre estado commitado.
 3. **Falha do worker deixa o job em `falhou`; o dono recupera com
