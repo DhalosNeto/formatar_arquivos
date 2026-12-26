@@ -1,52 +1,136 @@
 {
   "versao": 1,
-  "id": "f4-parser-referencias",
+  "id": "f4-lista-abnt-docx",
   "estado": "concluida",
-  "objetivo": "Transformar UMA entrada de referência (um parágrafo) em uma partição literal rotulada (tipo, autores, título, veículo, ano, páginas, DOI, URL, acesso) no pacote novo internal/domain/referencia e usar essa estrutura na detecção cruzada citação x lista da conferência, no lugar da heurística casa, sem criar falsas referências não citadas por falha do parser.",
+  "objetivo": "Com o perfil novo abnt-14724/v4.yaml, a lista de referências sai no DOCX em ordem alfabética, com o título certo em negrito, em espaço simples, alinhada à esquerda e com o equivalente a uma linha simples em branco entre entradas. Ela muda sem confirmação quando está sob o título REFERÊNCIAS e o autor de TODAS as entradas é reconhecido, com proteções contra falso autor (toda entrada tem ano de quatro dígitos ou data entre colchetes e nenhuma começa por traços, APÊNDICE ou ANEXO); se uma falhar, a lista inteira fica como está. Entradas confirmadas pelo dono seguem a regra própria. O texto de cada entrada não muda: só a posição dos parágrafos e a formatação.",
   "fora_escopo": [
-    "Formatador ABNT/APA, normalização de valores e reescrita do DOCX.",
-    "Alegação normativa: a skill normas-abnt não tem fonte oficial da NBR 6023. As fixtures são formas usuais sintéticas, não prova de conformidade.",
-    "APA, evento (Anais), legislação, TCC, edição 'rev. e ampl.', título com ponto interno e periódico abreviado com pontos: saem literais com Revisar=true.",
-    "Campos próprios para organizador, local, editora, instituição e volume: ficam no segmento literal, sem perda.",
-    "Distinguir 2020a de 2020b no cruzamento: extrairCitacoes continua devolvendo só os 4 dígitos.",
-    "Expandir ou deduzir sigla de autor institucional, dobrar acentos e normalizar Unicode (NFC/NFD).",
-    "Mudar separarReferencias, extrairCitacoes, unicas, sobrenome, temDigito, rotas, DTO ou frontend.",
-    "Autor repetido por traços ('______.') herdar o autor anterior: comportamento de hoje mantido.",
-    "Custos preexistentes achados na pré-auditoria e só registrados na retomada: concatenação quadrática em extrairCitacoes, conferirMaiusculas e conferirTabelasEFiguras sem teto, Conferir sem ctx."
+    "Citações no texto, APA, reescrita, correção ou complemento de entrada, telas de frontend, rotas e DTO.",
+    "Mudar o piso de autorização para qualquer outro papel ou etapa: a exceção vale só para a lista sob o título REFERÊNCIAS e só na etapa da lista. ReferenciasCorpo, EntrelinhaPorPapel, classificação do CDM e v1 a v3 não mudam de comportamento.",
+    "Reconhecer outros títulos de lista: 'REFERÊNCIAS BIBLIOGRÁFICAS' e '7 REFERÊNCIAS' não abrem região hoje, então a lista não muda sem confirmação.",
+    "Tamanho e família da fonte das entradas: nem a entrada confirmada recebe tamanho hoje, e AplicarTipografia recusa texto em w:hyperlink, comum no fim da entrada, o que derrubaria o job. Recorte próprio.",
+    "Destaque de artigo na forma 'Periódico, Local, v.': Analisar devolve Revisar=true e nenhum CampoVeiculo, porque 'Revista, Local' e um nome com vírgula são indistinguíveis. Fica SEM destaque. Mudar o parser é recorte próprio.",
+    "Destaque de página da web: os guias da skill não dizem o que destacar, então não há destaque.",
+    "Itálico ou sublinhado como forma do destaque: o guia admite, mas nenhum perfil pede hoje.",
+    "Remover destaque do autor em outros trechos: negrito errado já existente continua.",
+    "Lista dentro de w:sdt (bibliografia do Word): não é w:p filho direto de w:body, logo não está no CDM.",
+    "Inserir ou apagar parágrafo vazio; recuo da entrada; w:beforeLines e w:afterLines, que podem prevalecer sobre o espaço gravado.",
+    "Acento fora do Latin-1 (Š, Ł) na chave de ordenação: ordena depois de z.",
+    "Cobrir por teste o termo 'erro que não seja *ErroValidacao sobe' de C8: não há como provocá-lo sem injeção de falha; fica para revisão de código."
   ],
   "fontes": [
     "CLAUDE.md",
-    "docs/plano-backend.md",
-    "docs/contrato-api.md",
-    "docs/mapa-modulos.md",
-    "backend/internal/domain/conferencia/conferencia.go",
-    "backend/internal/domain/conferencia/conferencia_test.go",
-    "backend/internal/application/web/webservices/conferencia.go",
-    "backend/internal/arquitetura/dominio_test.go"
+    ".agents/skills/normas-abnt/SKILL.md",
+    "docs/adr/0001-docx-in-place.md",
+    "backend/internal/domain/formatador/plano.go",
+    "backend/internal/domain/referencia/referencia.go",
+    "backend/internal/domain/ruleset/definicao.go",
+    "backend/internal/domain/cdm/heuristica.go",
+    "backend/internal/domain/cdm/bloco.go",
+    "backend/internal/infra/ooxml/formatar.go",
+    "backend/internal/infra/ooxml/tipografia.go",
+    "backend/internal/infra/ooxml/recuo.go",
+    "backend/internal/infra/ooxml/blocos.go",
+    "backend/internal/infra/fila/executor.go",
+    "backend/rulesets/abnt-14724/v3.yaml"
   ],
   "arquivos": [
     {
-      "caminho": "backend/internal/domain/referencia/referencia.go",
+      "caminho": "backend/rulesets/abnt-14724/v4.yaml",
       "acao": "criar",
+      "responsavel": "codador"
+    },
+    {
+      "caminho": "backend/rulesets/_schema.json",
+      "acao": "alterar",
+      "responsavel": "codador"
+    },
+    {
+      "caminho": "backend/internal/domain/ruleset/definicao.go",
+      "acao": "alterar",
+      "responsavel": "codador"
+    },
+    {
+      "caminho": "backend/internal/domain/referencia/lista.go",
+      "acao": "criar",
+      "responsavel": "codador"
+    },
+    {
+      "caminho": "backend/internal/domain/formatador/plano.go",
+      "acao": "alterar",
+      "responsavel": "codador"
+    },
+    {
+      "caminho": "backend/internal/infra/ooxml/lista_referencias.go",
+      "acao": "criar",
+      "responsavel": "codador"
+    },
+    {
+      "caminho": "backend/internal/infra/ooxml/formatar.go",
+      "acao": "alterar",
+      "responsavel": "codador"
+    },
+    {
+      "caminho": "backend/internal/infra/ooxml/tipografia.go",
+      "acao": "alterar",
+      "responsavel": "codador"
+    },
+    {
+      "caminho": "backend/internal/domain/referencia/lista_test.go",
+      "acao": "criar",
+      "responsavel": "testador"
+    },
+    {
+      "caminho": "backend/internal/domain/ruleset/definicao_test.go",
+      "acao": "alterar",
+      "responsavel": "testador"
+    },
+    {
+      "caminho": "backend/internal/domain/formatador/plano_test.go",
+      "acao": "alterar",
+      "responsavel": "testador"
+    },
+    {
+      "caminho": "backend/internal/infra/ooxml/lista_referencias_test.go",
+      "acao": "criar",
+      "responsavel": "testador"
+    },
+    {
+      "caminho": "backend/internal/infra/ruleset/carregar_test.go",
+      "acao": "alterar",
+      "responsavel": "testador"
+    },
+    {
+      "caminho": "backend/internal/infra/fila/executor_test.go",
+      "acao": "alterar",
+      "responsavel": "testador"
+    },
+    {
+      "caminho": "backend/internal/domain/referencia/referencia.go",
+      "acao": "ler",
       "responsavel": "codador"
     },
     {
       "caminho": "backend/internal/domain/referencia/referencia_test.go",
-      "acao": "criar",
+      "acao": "ler",
       "responsavel": "testador"
     },
     {
-      "caminho": "backend/internal/domain/conferencia/conferencia.go",
-      "acao": "alterar",
+      "caminho": "backend/internal/infra/ooxml/recuo.go",
+      "acao": "ler",
       "responsavel": "codador"
     },
     {
-      "caminho": "backend/internal/domain/conferencia/conferencia_test.go",
+      "caminho": "docs/contrato-api.md",
       "acao": "alterar",
-      "responsavel": "testador"
+      "responsavel": "principal"
     },
     {
       "caminho": "docs/mapa-modulos.md",
+      "acao": "alterar",
+      "responsavel": "principal"
+    },
+    {
+      "caminho": "docs/estado-do-backend.md",
       "acao": "alterar",
       "responsavel": "principal"
     },
@@ -56,444 +140,293 @@
       "responsavel": "principal"
     },
     {
-      "caminho": "docs/contrato-api.md",
-      "acao": "ler",
-      "responsavel": "principal"
-    },
-    {
-      "caminho": "backend/internal/arquitetura/dominio_test.go",
-      "acao": "ler",
-      "responsavel": "testador"
+      "caminho": "backend/internal/domain/cdm/heuristica.go",
+      "acao": "alterar",
+      "responsavel": "codador"
     }
   ],
   "contratos": [
     {
       "id": "C1",
-      "descricao": "PROPOSTO, package referencia. type Tipo string: Desconhecido=\"\", Artigo=\"artigo\", Livro=\"livro\", Capitulo=\"capitulo\", Tese=\"tese\" (tese e dissertação), Web=\"web\". type Campo string: CampoLiteral=\"\", CampoAutor=\"autor\", CampoTitulo=\"titulo\", CampoVeiculo=\"veiculo\", CampoAno=\"ano\", CampoPaginas=\"paginas\", CampoDOI=\"doi\", CampoURL=\"url\", CampoAcesso=\"acesso\". type Segmento struct{Campo Campo; Texto string}. type Referencia struct{Tipo Tipo; Revisar bool; Segmentos []Segmento}. func (r Referencia) Texto() string concatena os segmentos. func (r Referencia) Valores(campo Campo) []string devolve os textos do campo, em ordem; nil se ausente. Invariantes: Texto()==entrada byte a byte; nenhum segmento com Texto vazio; todo valor é subcadeia literal da entrada; só autor pode repetir. Sem String/GoString: a regra 11 trata de identificador sensível, e Referencia é conteúdo como o []string que já circula; a regra 7 é garantida por o pacote não ter log, fmt nem erro, e quem chama nunca formata Referencia em log ou erro."
+      "descricao": "PERFIL. PROPOSTO em ruleset: type ListaReferencias struct{Alinhamento string `alinhamento`; EspacoEntrePT float64 `espaco_entre_pt`} (tags json e yaml) e o campo Definicao.ListaReferencias *ListaReferencias com `lista_referencias,omitempty` em json e yaml. A PRESENÇA do objeto liga ordem alfabética e destaque em negrito: não há campo para eles porque só um valor existe hoje; o itálico entra quando um perfil pedir. nil = perfil silente, documento preservado; omitempty é contrato de imutabilidade, como nos campos vizinhos. Os dois subcampos são obrigatórios quando o objeto existe. Definicao.Validar passa a exigir Alinhamento aceito por ValidarAlinhamento (existente) e EspacoEntrePT aceito por vo.PontosParaTwips (existente; 0 é válido; NaN, infinito, negativo e estouro são recusados); qualquer falha é *ErroValidacao com campo 'lista_referencias'. _schema.json: objeto opcional 'lista_referencias', additionalProperties false, os dois required, enum dos quatro alinhamentos, espaco_entre_pt minimum 0. v4.yaml = v3 mais lista_referencias {alinhamento: esquerda, espaco_entre_pt: 12}, mantendo entrelinha_por_papel.referencia: 1. Os comentários citam o guia [UFU] (slides 11, 18, 21, 43 e 44) como fonte secundária, nunca 'conforme a norma', e marcam como ESCOLHA DO PERFIL: negrito; 12 pt como 'uma linha simples' de corpo 12; tratamento de acento, hífen, apóstrofo e desempate na ordenação. nome: 'ABNT NBR 14724:2024 com lista de referências segundo o guia UFU da NBR 6023:2025'."
     },
     {
       "id": "C2",
-      "descricao": "PROPOSTO: func Analisar(entrada string) Referencia. Pura, sem erro e sem panic. Espaço = \\s ou U+00A0 (em RE2, \\s não inclui NBSP). (1) ENTRADA: vazia, só espaço, UTF-8 inválido ou acima de 4096 bytes sai literal. LITERAL = Tipo Desconhecido, Revisar=true, um único segmento CampoLiteral com a entrada inteira (nenhum segmento se vazia). Espaço no início ou no fim é segmento literal e não impede o reconhecimento. Todo índice é calculado sobre a própria entrada, nunca sobre ToUpper/ToLower dela (o tamanho em bytes muda); para ignorar caixa, (?i). Entrada UTF-8 válida implica todo segmento UTF-8 válido. (2) AUTORES, no início: pessoal = SOBRENOME em maiúsculas (palavras separadas por espaço, com hífen, apóstrofo ' ou ’, e partículas em qualquer caixa), vírgula e nomes. Nomes = iniciais 'A.' (juntas, separadas por espaço ou hífen) seguidas opcionalmente de partícula minúscula; OU palavras completas seguidas opcionalmente de iniciais e partícula. Depois de inicial, palavra completa encerra o autor. O valor inclui o ponto da inicial, mas não o ponto que encerra nome completo ou partícula. Partículas: de, da, do, dos, das, van, von, der. Autores separados por ';'; mais de 100 autores: LITERAL. Depois podem vir, como literal, 'et al.', '(org.)', '(orgs.)', '(ed.)' ou '(coord.)', e '(AAAA)' como candidato a ano. Alternativas ao autor pessoal: traços ('_' três ou mais vezes) como valor do autor; ou UM autor institucional = primeira frase toda em maiúsculas, sem vírgula nem ';', com sigla entre parênteses opcional, sem o ponto final. (3) TÍTULO: até o primeiro '.', '?' ou '!' seguido de espaço; '?' e '!' entram no valor, '.' não. Começa por letra não minúscula, dígito ou aspas. (4) CAUDA: começa, após o título, no primeiro 'DOI' (palavra isolada, sem distinção de caixa), 'https://doi.org/' ou 'Disponível em:'. DOI = 10.<4 a 9 dígitos>/<não espaço>, sem pontuação final. URL = token após 'Disponível em:' iniciado por http://, https:// ou www., sem '<', '>' nem pontuação final; se for endereço doi.org, só o DOI é preenchido. Acesso = data com dia, mês por extenso ou abreviado e ano após 'Acesso em:', sem ponto final. (5) TIPO, nesta precedência, sobre o texto entre título e cauda: Tese = [AAAA.] [N f.] seguido de 'Tese (' ou 'Dissertação ('; Capitulo = 'In:' + autores (não viram CampoAutor) + veículo como frase + [N. ed.] + imprenta; Artigo = trecho sem '.', '?', '!' ou ':' seguido de ', v. N' ou ', n. N' (trecho sem vírgula é o veículo; com vírgula é ambíguo e o veículo fica vazio); Livro = [N. ed.] + imprenta; Web = no máximo uma frase e cauda com 'Disponível em:'. Imprenta = 'Local: Editora' seguida de ', AAAA', ', [s.d.]', ponto ou fim, com Local sem '.' nem ':' e Editora sem '.', ':' nem vírgula. (6) PÁGINAS: 'p. X' ou 'p. X-Y' com '-', '–' ou '—'; o valor é só X-Y literal. 'N p.' e 'N f.' ficam literais. (7) ANO: candidatos = palavra (19|20)dd com sufixo [a-z] opcional, em '(AAAA)' após o autor, entre parênteses ou colchetes dentro do título, ou depois do título, fora de veículo, páginas e cauda e não precedida de 'v.', 'n.' ou 'p.', nem parte de 'ISSN dddd-dddX' (só com o rótulo; sem ele pode ser intervalo de anos). Um valor distinto: CampoAno é a primeira ocorrência fora do título. Ano dentro do título só conta para os valores distintos; se só houver no título, Ano vazio. Nenhum ou dois distintos: Ano vazio. (8) Sem autor, sem título ou sem tipo: LITERAL. Reconhecida: Revisar = falta ano, OU falta veículo em Artigo, OU Web sem URL e sem DOI, OU Web de autor institucional com frase entre o título e a cauda (pode ser órgão subordinado lido como título)."
+      "descricao": "ORDEM E RECONHECIMENTO, regras de domínio em referencia/lista.go. (1) PROPOSTO: func Ordenar(entradas []string) []int. Pura. Devolve ordem com ordem[i] = índice da entrada que ocupa a posição i, ou nil quando há dúvida. Há dúvida se alguma entrada: passa de maximoBytes, não é UTF-8 válido, não tem autoria reconhecida por lerAutoria (existente, privada; aplicada ao texto sem espaço nas pontas), ou tem como primeiro autor traços ('_'), que dependem da entrada anterior. Isso cobre '[1]', '1.', entrada por título e parágrafo de continuação ('Disponível em: ...'). Revisar=true ou Tipo Desconhecido NÃO bastam para bloquear: com autoria reconhecida, a entrada ordena pelo texto literal. Lista vazia devolve nil. Chave: texto com espaços colapsados por strings.Fields, em minúsculas, sem unicode.Mn, com as vogais acentuadas, ç, ñ e ý do Latin-1 trocadas pela letra base; apóstrofo reto e curvo removidos; hífen vira espaço; vírgula vira '\\x01', para o sobrenome simples preceder o composto. Partícula conta como escrita. Comparação por strings.Compare com slices.SortStableFunc: empate mantém a ordem do documento. Só imports já permitidos por TestPacoteNaoTemPorOndeVazar; golang.org/x/text/collate foi descartado por exigir mudar go.mod e essa lista para cobrir só acento fora do Latin-1 (anotar o teto com 'ponytail:'). (2) PROPOSTO: func Reconhecidas(entradas []string) bool, usada SÓ na lista sem confirmação: true se Ordenar(entradas) != nil e, em cada entrada, a chave de ordenação não começa por 'apendice' nem 'anexo' e a entrada tem ano achado por anosDaReferencia (existente) ou contém '[', que marca data aproximada ([200-], [s.d.]). As duas condições existem porque autorUnico aceita qualquer início em caixa alta seguido de ponto: 'APÊNDICE A. Questionário', 'ANEXO A. Mapa' e 'CAPES. Agradecemos a bolsa' passam por lerAutoria. Custo em falsos negativos: lista com entrada sem data nenhuma (no prelo) ou com traços fica como está até ser confirmada. Resíduo aceito: parágrafo sem título próprio que comece em caixa alta com ponto e cite um ano passa por entrada."
     },
     {
       "id": "C3",
-      "descricao": "PROPOSTO: type Citacao struct{Sobrenome, Ano string} (Ano com 4 dígitos); func Cruzar(citacoes []Citacao, referencias []Referencia) (semReferencia, naoCitadas []int). Pura; índices crescentes nos slices recebidos; nil quando não há. Uma citação casa com toda referência em que AUTOR e ANO casam. ZONA DE AUTORIA: se Valores(CampoAutor) existe e o primeiro contém vírgula, os autores unidos por '; '; senão (institucional, traços ou sem autor) os primeiros 200 runes de Texto(), como hoje. A zona é cortada em 200 runes, em maiúsculas e com espaços (inclusive NBSP) colapsados. Autor repetido por traços NÃO herda o autor anterior: comportamento de hoje. AUTOR: o sobrenome citado, com a mesma normalização e sem partículas iniciais de C2 enquanto sobrar mais de uma palavra, aparece na zona como palavra inteira (temPalavra, movida da conferência). Sobrenome vazio ou com mais de 200 runes não casa. CUSTO: zona e sobrenome são normalizados uma única vez, antes dos laços; temPalavra não converte caixa. ANO: se há CampoAno e o autor é pessoal, seus 4 primeiros bytes são iguais ao citado (CampoAno com menos de 4 bytes não casa, sem panic); se não há, ou se o autor é institucional, o ano citado aparece em qualquer lugar do texto, como hoje. Indexar as referências por ano: cada texto é varrido uma única vez (janelas de 4 dígitos ASCII iniciadas por 19 ou 20), nunca uma vez por citação, com anos deduplicados por referência. Sem teto próprio: o chamador limita as quantidades."
+      "descricao": "TRECHO A DESTACAR, regra de domínio. PROPOSTO em referencia/lista.go: func (r Referencia) Destaque() (inicio, fim int), deslocamentos em BYTES sobre r.Texto(); (0, 0) = sem destaque. Revisar=true: sem destaque. Livro e Tese: CampoTitulo. Capitulo e Artigo: CampoVeiculo (no capítulo, é a obra depois de 'In:'). Web e Desconhecido: sem destaque. O trecho termina antes do primeiro ':' do campo, sem espaço no fim."
     },
     {
       "id": "C4",
-      "descricao": "ALTERAR conferirCitacoes (existente): depois da guarda de maximoItensConferidos, montar []Citacao com sobrenome(c.autores) e c.ano, analisar cada referência e chamar Cruzar. Mantêm-se títulos, detalhes, situações, deduplicação, filtro temDigito e trecho de 60 runes. Remover casa, normalizar, referenciaNormalizada e temPalavra de conferencia.go. Assinatura pública Conferir([]string, Revista) []Achado inalterada."
+      "descricao": "PLANO. COM TEXTO, em C4, C5 e C7, quer dizer strings.TrimSpace(texto) != \"\". PROPOSTO em formatador: type ListaReferencias struct{Perfil ruleset.ListaReferencias; Entrelinha float64; Entradas []int; Ordenar bool; Automatica []int} e o campo Plano.ListaReferencias *ListaReferencias. Só valores e slices próprias: não aliasa a Definicao. Entrelinha = definicao.EntrelinhaPorPapel['referencia'], 0 se ausente. CONFIRMADAS: Entradas = RefXML crescentes dos blocos cdm.Referencia com texto que passam no piso existente (OrigemEstiloDocx ou OrigemUsuario), que NÃO muda; Ordenar = todo bloco cdm.Referencia com texto do índice está autorizado. SEM CONFIRMAÇÃO: Automatica = RefXML crescentes das entradas da região, candidatas que ooxml ainda submete a Reconhecidas(C2). PROPOSTO em cdm/heuristica.go: func RotuloDeReferencias(texto string) bool, que consulta o mapa regioes (existente) como AplicarHeuristica faz, para a lista de rótulos ter uma fonte só. Região, com os blocos em ordem de RefXML: começa depois do ÚNICO bloco do índice com esse texto, seja qual for o papel ou a origem dele, e termina antes do primeiro cdm.Secao com OrigemEstiloDocx ou OrigemUsuario, ou no fim; Secao de outra origem dentro da região impede Automatica. Automatica só é preenchida se todo bloco com texto da região for cdm.Referencia, de QUALQUER origem, ou cdm.Citacao OrigemHeuristica (a camada 1 chama de citação todo parágrafo com recuo acima de 1 cm, comum em lista de referências), se ao menos um não passar no piso e se nenhum bloco Referencia autorizado estiver fora dela. Consequências: com o Jev ligado, entradas que viram OrigemLLM continuam na exceção; Referencia marcada pelo LLM sem o título não entra; se o LLM der outro papel a UMA entrada do meio, inclusive Secao, a lista inteira fica como está. nil quando o perfil não declara o campo ou Entradas e Automatica estão vazias. O plano não carrega a permutação nem os trechos porque o CDM só guarda 200 runes por bloco: ooxml lê o texto íntegro e chama as funções puras de C2 e C3. Assinatura e erros de Planejar não mudam. O comentário de entrelinha_por_papel no v4 descreve essa exceção. O próprio título nunca é entrada, mesmo com papel Referencia."
     },
     {
       "id": "C5",
-      "descricao": "Limites e privacidade: regex só pelo pacote regexp (RE2); teto de 4096 bytes por entrada verificado antes de qualquer regex; teto de 5000 citações e 5000 referências mantido na conferência, antes de Analisar. Autores consumidos por regex ancorada; cada outra regex roda número constante de vezes por entrada; sem repetição contada grande ou aninhada; nunca compilar regex com texto do documento; regex compiladas uma vez no pacote. O pacote referencia não chama panic, print nem println; na conferência o conteúdo só vai para Achado.Detalhe. O pacote referencia não importa log, log/slog, fmt, errors nem internal/*."
+      "descricao": "ESCOLHER E REORDENAR. PROPOSTO em ooxml/lista_referencias.go: func (documento *Documento) aplicarListaReferencias(lista formatador.ListaReferencias) error, chamado por AplicarPlano como ÚLTIMA etapa, dentro da cópia transacional, porque os outros mutadores usam os ordinais originais. Texto da entrada = w:t em ordem, inclusive dentro de w:hyperlink, com w:tab como tabulação e w:br/w:cr como quebra. TETO, antes de C2 e C3: mais de 5.000 entradas ou mais de 2 MiB de texto somado é dúvida, nunca erro: a automática fica intacta; a confirmada fica sem reordenar e sem destaque. Ordenar e Analisar rodam no máximo uma vez por entrada em toda a etapa. ESCOLHA, depois de conferir os ordinais (C8) e antes de qualquer escrita: se Automatica não é vazia, ela é tudo ou nada: exige Reconhecidas(textos) e a reordenação possível (abaixo); atendidas, trata Automatica como a lista, com Ordenar true. Se não, Automatica é ignorada e, havendo Entradas, vale a regra das confirmadas; sem Entradas, nenhum parágrafo da lista muda. Só depois da escolha a etapa chama normalizarOrdemPropriedades para os parágrafos escolhidos; AplicarPlano NÃO os acrescenta aos alvos iniciais. REORDENAÇÃO: as entradas permutam ENTRE AS POSIÇÕES das próprias entradas; vazios e todo byte entre parágrafos ficam no lugar; cada w:p move com seus bytes inteiros. É possível se Ordenar(C2) != nil e se TODO filho de w:body entre a primeira e a última entrada for parágrafo SIMPLES que seja entrada ou esteja sem texto. A mesma exigência vale para os parágrafos sem texto do intervalo. SIMPLES = lista branca em duas partes, CONTEÚDO (filhos de w:p e de w:r) e PROPRIEDADES (pPr e rPr): w:p com pPr, r, hyperlink (só com r, e cada run dentro dele segue a mesma lista branca de w:r), proofErr e bookmarkStart/bookmarkEnd pareados por w:id no mesmo parágrafo; w:r com rPr, t, tab, cr, lastRenderedPageBreak e br sem w:type ou com textWrapping; pPr sem numPr, sectPr, framePr, pageBreakBefore nem pPrChange, e sem ins, del, moveFrom, moveTo ou rPrChange em nenhum rPr. Numeração herdada também impede: seguir pStyle, ou o estilo padrão, por basedOn e procurar numPr, reusando preflightRecuo.carregarStyles, estiloPadrao e porID (existentes); não usar preflightRecuo.validar, que recusa recuo deslocado. CUSTO: estiloPadrao, que varre todos os estilos, é chamado no máximo uma vez por etapa; 'herda numPr' é memorizado por styleId, inclusive dúvida e ciclo; a cadeia basedOn tem no máximo 32 níveis, acima disso é dúvida. Pacote sem styles não herda numeração; estilo não resolvido, ciclo ou erro ao ler styles é dúvida. Nas CONFIRMADAS, só reordena com lista.Ordenar e reordenação possível; senão a ordem fica e C6 e C7 seguem. Dúvida nunca vira erro. specVanish na marca do parágrafo também impede reordenar."
     },
     {
       "id": "C6",
-      "descricao": "Nenhuma mudança de contrato público; mapa de módulos com o pacote novo e seus símbolos reais."
+      "descricao": "DESTACAR. Em cada entrada, inclusive quando a lista não é reordenada: calcula Analisar(texto).Destaque() e põe w:b=1 nos runs do trecho. Exige a parte de CONTEÚDO de SIMPLES (C5), não a de PROPRIEDADES: entrada confirmada com numPr ou pageBreakBefore continua recebendo destaque e trecho inteiro em w:r filhos diretos de w:p, fora de w:hyperlink; senão a entrada fica sem destaque novo, sem erro. Run cortado pelo limite do trecho vira dois ou três runs com a mesma tag de abertura e o mesmo rPr; w:t cortado é reescrito com xml:space='preserve' e xml.EscapeText; w:t não cortado conserva os bytes. Run só é cortado se o conteúdo cru de cada w:t dele não tiver '<' (comentário, CDATA, PI ou filho) e só houver espaço XML entre os filhos do run; senão a entrada fica sem destaque. O corte usa o texto DECODIFICADO, nunca deslocamento no XML cru. O tamanho acrescentado pelos cortes é somado antes de acumular e respeita o limite da parte, como em tipografia.go. SÓ ACRESCENTA: não remove negrito, itálico nem outro atributo em trecho nenhum, para não destruir itálico legítimo (nome científico); w:b=0 dentro do trecho passa a 1. Reuso: extrair de prepararTipografiaRun (tipografia.go) a parte genérica como prepararPropriedadesRun(dados []byte, run *noXMLPagina, valores map[string]map[string]string) (edicaoXMLPagina, error), PROPOSTA, incluir 'b' em alvosTipografia entre rFonts e sz e em validarAlvoTipografia no caso de sz. AplicarTipografia não muda de comportamento. Erro dessa função em uma entrada = entrada sem destaque."
+    },
+    {
+      "id": "C7",
+      "descricao": "PARÁGRAFO. Depois da reordenação, em cada posição da lista escolhida em C5: entrelinha por AplicarEntrelinha (existente) quando lista.Entrelinha > 0, porque a entrada não confirmada fica fora de EntrelinhaPorPapel (na confirmada, repete o mesmo valor); e, por aplicarPropriedadeParagrafos (existente), jc conforme o perfil; contextualSpacing val=0; spacing before=0, beforeAutospacing=0, afterAutospacing=0 e after = EspacoEntrePT em twips, ou 0 quando o próximo bloco do corpo é parágrafo sem texto, que já é a linha em branco. A última entrada segue a mesma regra. Nas confirmadas, pPr que os mutadores atuais já recusam continua recusado com o mesmo erro. 'Próximo bloco' é o próximo filho de w:body, pulando marcadores: um w:sdt no meio conta como texto."
+    },
+    {
+      "id": "C8",
+      "descricao": "INTEGRAÇÃO. Plano.ListaReferencias nil: AplicarPlano se comporta como hoje. Ordinal de Entradas ou de Automatica inexistente ou de w:tbl: erroReferenciasParagrafos (existente), sem delta no receptor; essa conferência vem ANTES da escolha de C5 e o erro dela sempre sobe, também na Automatica. Nas confirmadas, limite técnico de tamanho ou de nós excedido: erroXMLPagina, como nos demais mutadores. Na lista Automatica, um *ErroValidacao de mutador ou de limite DESFAZ a etapa da lista inteira e devolve nil (a etapa roda sobre maps.Clone próprio de partesSubstituidas, porque SubstituirParte grava no próprio mapa), porque o dono não pediu a mudança e um DOCX que o v3 formata não pode falhar por causa dela; não há segunda tentativa como confirmada. Erro que não seja *ErroValidacao sobe. Invariantes do ADR 0001: runes de cada parágrafo iguais, multiconjunto de parágrafos igual, demais partes do ZIP iguais byte a byte. Aplicar o mesmo plano ao resultado não muda bytes. O RefXML do CDM aponta sempre para o ORIGINAL: o executor baixa ChaveStorage em toda formatação e reanálise e nunca relê o formatado, então o CDM não é regravado. Nenhum texto do documento em erro ou log. Deploy: atualizar todos os workers antes de semear v4 e, depois de semear, não voltar worker a binário anterior, que ignora a chave nova em silêncio. Documento ilegível ou acima do limite com Automatica preenchida devolve nil antes da conferência de ordinais; AplicarPagina já recusou o ilegível."
     }
   ],
   "criterios": [
     {
-      "id": "F4-1a",
-      "contrato": "C2",
-      "cenario": "Artigo: 'SILVA, A.; SOUZA, B. Um estudo. Revista Alfa, v. 2012, n. 1, p. 1990-2010, 2020. DOI: 10.1234/abc.2019.5. Disponível em: https://exemplo.org/2018/a. Acesso em: 10 maio 2023.'",
-      "esperado": "Tipo Artigo, Revisar=false; autor [SILVA, A.|SOUZA, B.]; titulo [Um estudo]; veiculo [Revista Alfa]; ano [2020]; paginas [1990-2010]; doi [10.1234/abc.2019.5]; url [https://exemplo.org/2018/a]; acesso [10 maio 2023]",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-1b",
-      "contrato": "C2",
-      "cenario": "Livro, dois casos: 'SILVA, A. Solo urbano: teoria. 2. ed. São Paulo: Atlas, 2010. 120 p.' e 'SOUZA, B. (org.). Cidades e clima. Brasília, DF: Alfa, 2018.'; repetir o segundo com (orgs.), (ed.) e (coord.)",
-      "esperado": "Tipo Livro, Revisar=false, veiculo nil, paginas nil. Primeiro: autor [SILVA, A.], titulo [Solo urbano: teoria], ano [2010]. Segundo e variantes: autor [SOUZA, B.], titulo [Cidades e clima], ano [2018]",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-1c",
-      "contrato": "C2",
-      "cenario": "Capítulo: 'SILVA, A. Solo urbano. In: SOUZA, B. (org.). Cidades e clima. São Paulo: Atlas, 2018. p. 10-20.'",
-      "esperado": "Tipo Capitulo, Revisar=false; autor [SILVA, A.] (organizador não entra); titulo [Solo urbano]; veiculo [Cidades e clima]; ano [2018]; paginas [10-20]",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-1d",
-      "contrato": "C2",
-      "cenario": "'SILVA, A. Solo urbano. 2019. 120 f. Tese (Doutorado em Geografia) – Universidade Alfa, São Paulo, 2019.' e a mesma entrada com 'Dissertação (Mestrado em Geografia)'",
-      "esperado": "Nos dois: Tipo Tese, Revisar=false, autor [SILVA, A.], titulo [Solo urbano], ano [2019] (um só valor), veiculo nil, paginas nil",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-1e",
-      "contrato": "C2",
-      "cenario": "Web: 'SILVA, A. Solo urbano. Portal Alfa, 2021. Disponível em: <https://exemplo.org/solo>. Acesso em: 10 de maio de 2023.'; repetir com http://exemplo.org/solo e www.exemplo.org/solo, sem os sinais < >",
-      "esperado": "Tipo Web, Revisar=false; titulo [Solo urbano]; veiculo nil; ano [2021]; url sem '<', '>' nem ponto final nas três formas; acesso [10 de maio de 2023]",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-1f",
-      "contrato": "C2",
-      "cenario": "Artigo só com v.: 'BARTH, O. M. Outro estudo. Scientia, v. 61, 2004.'; só com n.: 'BARTH, O. M. Outro estudo. Scientia, n. 5, 2004.'; título com pergunta: 'BARTH, O. M. O que é solo? Scientia, v. 61, 2004.'",
-      "esperado": "Os três: Artigo, Revisar=false, autor [BARTH, O. M.], veiculo [Scientia], ano [2004], paginas nil. Títulos [Outro estudo], [Outro estudo] e [O que é solo?]",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-1g",
-      "contrato": "C2",
-      "cenario": "'SILVA, A. Um estudo. Revista, v. 1, p. P, 2020.' com P = '10-20', '10–20', '10—20' e '7'",
-      "esperado": "paginas igual a P literal em cada caso; ano [2020]",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-1h",
-      "contrato": "C2",
-      "cenario": "'SILVA, A. Solo urbano. Portal Alfa, 2021. Disponível em: https://doi.org/10.1234/x.9.'",
-      "esperado": "Tipo Web, Revisar=false; doi [10.1234/x.9]; url nil",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-1i",
-      "contrato": "C2",
-      "cenario": "Cauda: 'SILVA, A. Solo. Revista, v. 1, 2020. https://doi.org/10.1234/x.2019' ; 'SILVA, A. Solo. Revista, v. 1, 2020. doi: 10.1234/x.9.' ; e 'SILVA, A. Solo. Portal, 2021. Disponível em: https://exemplo.org/a. Acesso em: 10 mai. 2023.'",
-      "esperado": "doi [10.1234/x.2019] e ano [2020]; doi [10.1234/x.9] e ano [2020]; Web com acesso [10 mai. 2023] e ano [2021]. Revisar=false nos três",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-1j",
-      "contrato": "C2",
-      "cenario": "Título, um caso por termo em 'SILVA, A. <título> Revista, v. 1, 2020.': 'Solo vivo!', '1964 e depois.', '“Solo” urbano.'; e institucional em maiúsculas inteiras 'IBGE. SOLO URBANO. Revista, v. 1, 2020.'",
-      "esperado": "titulo [Solo vivo!], [1964 e depois], [“Solo” urbano]; no último autor [IBGE] e titulo [SOLO URBANO]; Artigo, ano [2020], Revisar=false em todos",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-2a",
-      "contrato": "C2",
-      "cenario": "Partícula de: 'SOUZA, J. de. Solo urbano. Revista, v. 1, 2020.'",
-      "esperado": "autor [SOUZA, J. de]; titulo [Solo urbano]; Revisar=false",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-2b",
-      "contrato": "C2",
-      "cenario": "Partícula da: 'SILVA, Maria da. Solo urbano. Revista, v. 1, 2020.'",
-      "esperado": "autor [SILVA, Maria da]; titulo [Solo urbano]; Revisar=false",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-2c",
-      "contrato": "C2",
-      "cenario": "Partícula dos: 'DOS SANTOS, J. Solo urbano. Revista, v. 1, 2020.'",
-      "esperado": "autor [DOS SANTOS, J.]; titulo [Solo urbano]; Revisar=false",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-2d",
-      "contrato": "C2",
-      "cenario": "Partícula van: 'van DIJK, T. A. Solo urbano. Revista, v. 1, 2020.'",
-      "esperado": "autor [van DIJK, T. A.]; titulo [Solo urbano]; Revisar=false",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-2e",
-      "contrato": "C2",
-      "cenario": "Demais partículas, uma por caso: 'ALFA, J. P. Solo urbano. Revista, v. 1, 2020.' com P = do, das, von, der",
-      "esperado": "autor ['ALFA, J. ' + partícula]; titulo [Solo urbano]; Revisar=false em cada caso",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-2f",
-      "contrato": "C2",
-      "cenario": "Institucional: 'IBGE. Solo urbano. São Paulo: Alfa, 2020.' e 'INSTITUTO ALFA DE GEOGRAFIA (IAG). Solo urbano. São Paulo: Alfa, 2020.'",
-      "esperado": "autor [IBGE] e [INSTITUTO ALFA DE GEOGRAFIA (IAG)]; ambos Livro, titulo [Solo urbano], Revisar=false",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-2g",
-      "contrato": "C2",
-      "cenario": "'SILVA, A. et al. Solo urbano. Revista, v. 1, 2020.' e 'SILVA, João et al. Solo urbano. Revista, v. 1, 2020.'",
-      "esperado": "autor [SILVA, A.] e [SILVA, João]; 'et al.' só em segmento literal; titulo [Solo urbano]; Revisar=false",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-2h",
-      "contrato": "C2",
-      "cenario": "Vários autores: 'SILVA, A.; SOUZA, B. C.; DIAS, D. Solo urbano. Revista, v. 1, 2020.'",
-      "esperado": "autor [SILVA, A.|SOUZA, B. C.|DIAS, D.]; titulo [Solo urbano]",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-2i",
-      "contrato": "C2",
-      "cenario": "Nome composto, um caso por autor em '<autor> Solo urbano. Revista, v. 1, 2020.': 'SILVA-SANTOS, J.', 'GARCÍA MÁRQUEZ, G.', \"D'ÁVILA, R.\", 'D’ÁVILA, R.', 'SARTRE, J.-P.', 'SILVA, A.B.', 'OLIVEIRA, João B.', 'SILVA JÚNIOR, A.' e 'OLIVEIRA, Maria José.'",
-      "esperado": "Um único autor igual ao texto dado (o último sem o ponto final: OLIVEIRA, Maria José); titulo [Solo urbano]; Revisar=false",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-3a",
-      "contrato": "C2",
-      "cenario": "Não parseáveis, um caso cada: 'Anotação solta do autor, sem formato de referência'; 'Silva, A. (2020). Um estudo. Revista, 1(2), 3-4.'; 'SILVA, A. Um estudo. v. 1, 2020.'; 'SILVA, A. O caso. Uma história. Revista, v. 1, 2020.'; 'SILVA, A. E. coli no solo. Revista, v. 1, 2020.'; 'SILVA, A. Um estudo. Espaço: revista alfa, v. 1, 2020.'",
-      "esperado": "Cada um: Tipo Desconhecido, Revisar=true, Segmentos == [{CampoLiteral, entrada}]; Valores(CampoAno) e Valores(CampoVeiculo) nil",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-3b",
-      "contrato": "C2",
-      "cenario": "Ano ausente: 'SILVA, A. O Brasil em 1964. Revista, v. 1, n. 2.'; 'SILVA, A. Solo urbano. São Paulo: Atlas, [s.d.].'; 'IBGE. Solo urbano. Disponível em: https://exemplo.org/2019. Acesso em: 10 maio 2023.'",
-      "esperado": "Tipos Artigo, Livro, Web; ano nil e Revisar=true nos três; títulos [O Brasil em 1964], [Solo urbano], [Solo urbano]",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-3c",
-      "contrato": "C2",
-      "cenario": "Veículo ambíguo: 'SILVA, A. Um estudo. Revista Alfa, São Paulo, v. 1, n. 2, p. 3-4, 2020.'",
-      "esperado": "Tipo Artigo, Revisar=true, veiculo nil; autor [SILVA, A.], titulo [Um estudo], ano [2020], paginas [3-4]",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-3d",
-      "contrato": "C2",
-      "cenario": "Ano: 'SILVA, A. O Brasil em 1964. Revista, v. 1, 2020.'; 'SILVA, A. (2020). Um estudo. Revista, v. 1, p. 3-4.'; 'SILVA, A. Um estudo. Revista, v. 1, 2020a.'; 'SILVA, A. Solo. 2. ed. São Paulo: Atlas, 2003. Original de 1933.'",
-      "esperado": "ano [2020], [2020], [2020a] com Revisar=false; no último, ano nil e Revisar=true (dois anos distintos)",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-3e",
-      "contrato": "C2",
-      "cenario": "Web sem endereço, com ano presente: 'SILVA, A. Solo urbano. Portal Alfa, 2021. Disponível em: acervo do autor.'",
-      "esperado": "Tipo Web; url nil; doi nil; ano [2021]; Revisar=true",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-3f",
-      "contrato": "C2",
-      "cenario": "Entradas '', três espaços, e bytes 'SILVA, A. Um \\xff estudo. Revista, v. 1, 2020.'",
-      "esperado": "Revisar=true e Tipo Desconhecido; Segmentos vazio para ''; um segmento literal com os bytes originais nos outros dois; sem panic",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-3g",
-      "contrato": "C2",
-      "cenario": "Termos do ano: 'SILVA, A. Solo. Revista 2000, v. 1, n. 2012, 2020.'; 'FREUD, S. A interpretação dos sonhos (1900). Porto Alegre: Alfa, 2013.'; 'SILVA, A. Solo (2010). São Paulo: Atlas, 2010.'; 'SILVA, A. Solo (2010). São Paulo: Atlas.'; ISSN: 'SILVA, A. Solo. Revista Alfa, v. 1, n. 2. ISSN 1984-2201.' e 'SILVA, A. Solo. Revista Alfa, v. 1, 2020. ISSN 1984-220X.'; intervalo: 'SILVA, A. Solo. Revista Alfa, v. 1, 2019-2020. Publicado em 2021.'",
-      "esperado": "Primeiro: veiculo [Revista 2000], ano [2020], Revisar=false. Segundo: Livro, ano nil, Revisar=true (dois anos distintos). Terceiro: titulo [Solo (2010)], ano [2010], Revisar=false. Quarto: Livro, ano nil, Revisar=true. ISSN: ano nil com Revisar=true; ano [2020] com Revisar=false. Intervalo: ano nil, Revisar=true",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-3h",
-      "contrato": "C2",
-      "cenario": "Imprenta sem ano: 'SILVA, A. Solo. São Paulo: Atlas.' e 'SILVA, A. Solo. São Paulo: Atlas'; órgão subordinado: 'BRASIL. Ministério da Saúde. Guia alimentar, 2014. Disponível em: https://exemplo.org'",
-      "esperado": "Dois primeiros: Livro, ano nil, Revisar=true. Terceiro: Web, autor [BRASIL], ano [2014], Revisar=true",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-4a",
+      "id": "A1",
       "contrato": "C1",
-      "cenario": "Todas as fixtures de F4-1 a F4-3; a fixture F4-1a com dois espaços no início e tab, quebra de linha e espaço no fim; e entrada com acento decomposto (NFD) e emoji",
-      "esperado": "Texto()==entrada, []rune iguais, nenhum Segmento com Texto vazio; entrada UTF-8 válida só tem segmento UTF-8 válido; F4-1a com espaços nas pontas tem os mesmos campos de F4-1a",
+      "cenario": "Carregar v3.yaml e v4.yaml",
+      "esperado": "v4.Versao=4 e *v4.ListaReferencias={esquerda, 12}; igualando Versao e Nome e pondo ListaReferencias=nil, v4 é igual a v3",
       "verificacao": "V1"
     },
     {
-      "id": "F4-4b",
+      "id": "A2",
       "contrato": "C1",
-      "cenario": "FuzzAnalisar (fuzz nativo do Go, sementes rodam em go test) com as fixtures, '', '(', 'In:', '______.' 'SILVA, A. Solo ' + 'ɐ' x 50 + '. Alfa, 2020. doi: 10.1234/x' e bytes inválidos",
-      "esperado": "Para toda entrada: Texto()==entrada; nenhum segmento vazio; Tipo Desconhecido implica Revisar=true e no máximo um segmento; sem panic; entrada UTF-8 válida só gera segmentos UTF-8 válidos",
+      "cenario": "json.Marshal da Definicao carregada de v1, v2 e v3, e sha256 dos bytes",
+      "esperado": "v1 8d1ff65c004b414acd212037ee04dadcfb51c5864a8d083668b6a9e482a5ee98; v2 f3856df8842bfcdc537fa8bd913be5f7641114370d8385227ca501e9834d44df; v3 19c9f7163406a83d3a435b69dff4bbba66b6aff232b907de5efaf44288ab0042. Valores calculados fora do Go pelo investigador: o testador confirma no código ANTES da mudança. Falha se faltar omitempty",
       "verificacao": "V1"
     },
     {
-      "id": "F4-4c",
+      "id": "A3",
+      "contrato": "C1",
+      "cenario": "Um caso por termo, a partir de lista válida: alinhamento 'meio'; espaco_entre_pt -1, NaN, +Inf e 1e12; e, só no YAML, cada um dos dois subcampos ausente e uma chave extra 'recuo'",
+      "esperado": "Validar devolve *ErroValidacao com campo 'lista_referencias' nos cinco primeiros; Carregar recusa todos com campo 'ruleset'; espaco_entre_pt 0 é aceito pelos dois",
+      "verificacao": "V1"
+    },
+    {
+      "id": "B1",
       "contrato": "C2",
-      "cenario": "NBSP (U+00A0) como separador: 'SILVA,<NBSP>A. Um estudo. Revista, v.<NBSP>1, 2020.'",
-      "esperado": "Artigo, Revisar=false; autor é 'SILVA,<NBSP>A.' com o NBSP preservado; veiculo [Revista]; ano [2020]; Texto()==entrada",
+      "cenario": "Listas de duas entradas, nesta ordem, cada autor seguido de ' Solo. Revista, v. 1, 2020.': (a) 'AZEVEDO, A.', 'ÁVILA, C.'; (b) o mesmo com A + U+0301; (c) 'VARGAS, A.', 'van DIJK, T. A.'; (d) \"D'ÁVILA, R.\", 'DANTAS, A.'; (e) 'DUARTE, A.', 'D’ÁVILA, R.'; (f) 'SILVA PEREIRA, A.', 'SILVA-ALVES, J.'; (g) 'SILVA JÚNIOR, A.', 'SILVA, P.'",
+      "esperado": "[1 0] nos sete. Cada par falha sem o seu termo: acento, unicode.Mn, caixa, apóstrofo reto, apóstrofo curvo, hífen, vírgula",
       "verificacao": "V1"
     },
     {
-      "id": "F4-5a",
-      "contrato": "C3",
-      "cenario": "Cruzar([{REIS,2020},{FREITAS,2020}], Analisar de ['FREITAS, A. Um estudo. Revista, v. 1, 2020.','DÓREA, M. C. Perfil. Acta, v. 24, 2010.'])",
-      "esperado": "semReferencia [0]; naoCitadas [1]",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-5b",
-      "contrato": "C3",
-      "cenario": "Referência única 'SILVA, A. O Brasil em 1964. Revista, v. 1, 2020.' contra, um por vez, {SILVA,2020}, {SILVA,1964} e {BRASIL,2020}",
-      "esperado": "Primeiro: nil, nil. Segundo (só o autor casa) e terceiro (só o ano casa): [0], [0]",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-5c",
-      "contrato": "C3",
-      "cenario": "Pares que casam, um por vez, em '<autoria> Um estudo. Revista, v. 1, 2020.': Silva x 'SILVA, A.'; SOUZA x 'SILVA, A.; SOUZA, B.'; DE SOUZA x 'SOUZA, J. de.'; SOUZA x 'DE SOUZA, J.'; VAN DER BERG x 'BERG, J.'; SILVA x 'SILVA JÚNIOR, A.'; SILVA JÚNIOR x 'SILVA JÚNIOR, A.'; SOUZA NETO x 'SOUZA<NBSP>NETO, A.'; DER x 'DER.' (institucional, seguido de ' Solo. São Paulo: Alfa, 2020.'); todas as citações com ano 2020",
-      "esperado": "nil, nil em cada par",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-5d",
-      "contrato": "C3",
-      "cenario": "Institucional, citação de 2020: IAG x 'INSTITUTO ALFA DE GEOGRAFIA (IAG). Solo. São Paulo: Beta, 2020.'; INSTITUTO ALFA DE GEOGRAFIA x a mesma; IAG x 'INSTITUTO ALFA DE GEOGRAFIA. Solo. São Paulo: IAG, 2020.'; INSTITUTO ALFA DE GEOGRAFIA x 'IAG. Solo. São Paulo: Beta, 2020.'",
-      "esperado": "Os três primeiros: nil, nil. O quarto: [0], [0] (sigla não é expandida)",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-5e",
-      "contrato": "C3",
-      "cenario": "Sem regressão por falha do parser: {SILVA,2020} x 'Silva, A. (2020). Um estudo. Revista, 1(2), 3-4.'; {SILVA,1933} e {SILVA,2003} x 'SILVA, A. Solo. 2. ed. São Paulo: Atlas, 2003. Original de 1933.'; {IBGE,2023} x a entrada web de F4-3b; {FREUD,1900} x 'FREUD, S. A interpretação dos sonhos (1900). Porto Alegre: Alfa, 2013.'",
-      "esperado": "Todas as referências têm Revisar=true e todas as citações casam: nil, nil",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-5f",
-      "contrato": "C3",
-      "cenario": "Traços: lista ['SILVA, A. Um estudo. Revista, v. 1, 2020.','______. Outro estudo. Revista, v. 2, 2021.'] com {SILVA,2020} e {SILVA,2021}; e '______. Ministério da Saúde. Guia. Brasília: MS, 2014.' com {MINISTÉRIO DA SAÚDE,2014}",
-      "esperado": "Primeira: semReferencia [1], naoCitadas [1], e Valores(CampoAutor) do segundo item é [______]. Segunda: nil, nil",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-5g",
-      "contrato": "C3",
-      "cenario": "{SILVA,2020} x duas entradas iguais 'SILVA, A. Um estudo. Revista, v. 1, ' terminadas em '2020a.' e '2020b.'",
-      "esperado": "nil, nil: sem sufixo na citação, ambas contam como citadas",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-5h",
-      "contrato": "C3",
-      "cenario": "Cruzar(nil,nil); Cruzar(nil, 1 referência); Cruzar([{SILVA,2020}], nil); Cruzar([{'',2020}], ['SILVA, A. Um estudo. Revista, v. 1, 2020.']); Cruzar([{SILVA,2020}], [Referencia montada à mão com autor 'SILVA, A.' e ano '20'])",
-      "esperado": "(nil,nil); (nil,[0]); ([0],nil); ([0],[0]); ([0],[0]) sem panic",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-5k",
-      "contrato": "C3",
-      "cenario": "Zona de 200 runes: {ZETA,2020} x entrada com 'SILVA, A.; ' x 25 + 'ZETA, Z. Solo. Revista, v. 1, 2020.'; e x entrada literal 'x' x 210 + ' ZETA 2020'",
-      "esperado": "[0], [0] nos dois (limite de hoje)",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-5l",
-      "contrato": "C3",
-      "cenario": "{BRASIL,1988} e {BRASIL,2016} x 'BRASIL. Constituição da República Federativa do Brasil de 1988. Brasília, DF: Presidência da República, 2016.'; {IBGE,2010} x 'IBGE. Censo demográfico 2010. Rio de Janeiro: IBGE, 2012.'",
-      "esperado": "nil, nil em cada par",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-5i",
-      "contrato": "C4",
-      "cenario": "Conferir com regra de citações: ['Segundo (REIS, 2020) o dado.','Referências','FREITAS, A. Um estudo qualquer sobre o tema. Revista, v. 1, 2020.']; e ['Segundo (SILVA, 1964) o dado.','Referências','SILVA, A. O Brasil em 1964. Revista, v. 1, 2020.']",
-      "esperado": "Nos dois: citacoes_sem_referencia = Verificar com detalhe 'REIS, 2020' e 'SILVA, 1964'; referencias_nao_citadas = NaoCumpre com detalhe contendo 'FREITAS, A.' e 'SILVA, A. O Brasil'",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-5j",
-      "contrato": "C4",
-      "cenario": "Testes existentes de conferencia_test.go",
-      "esperado": "Verdes; o arquivo só recebe acréscimos: segunda coluna do numstat (linhas removidas) igual a 0 ou saída vazia",
-      "verificacao": "V5"
-    },
-    {
-      "id": "F4-6a",
-      "contrato": "C5",
-      "cenario": "Entrada 'SILVA, A. S' + n vezes 'o' + '. Revista, v. 1, 2020.' com total de 4096 bytes e de 4097 bytes",
-      "esperado": "4096: Artigo, Revisar=false. 4097: literal com Revisar=true e Texto()==entrada",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-6b",
-      "contrato": "C5",
-      "cenario": "Patológicas dentro do teto: 'SILVA, A.; ' x 372, 'A. ' x 1365, '(' x 4096, 'SILVA, ' + 'A' x 4000; e 'x' x 10 MiB acima do teto. Asserção de tempo pulada com -short",
-      "esperado": "Cada uma termina em menos de 1 s, sem panic, com Texto()==entrada",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-6c",
-      "contrato": "C3",
-      "cenario": "5000 citações de sobrenomes distintos ausentes ('ÇÃ' + 3 letras), todas de 2020, x 5000 referências iguais a 'ã ' x 1500 + '2020'. Pulado com -short",
-      "esperado": "len(semReferencia)=5000 e len(naoCitadas)=5000 em menos de 10 s; converter caixa por par (29 s medidos em 16/12/2026) ou reler o texto por citação estoura o limite",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-6d",
-      "contrato": "C4",
-      "cenario": "Conferir com uma citação (SILVA, 2020) e N referências 'SILVA, A. Um estudo. Revista, v. 1, 2020.', com N=5000 e N=5001",
-      "esperado": "5000: as duas regras de citação Cumpre. 5001: as duas Verificar com detalhe contendo 'itens demais'. O termo de citações continua coberto por TestLimiteDeItensConferidos",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-6e",
-      "contrato": "C5",
-      "cenario": "101 autores 'A, A.; ' x 100 + 'A, A. Solo. Revista, v. 1, 2020.' e a mesma com 100 autores",
-      "esperado": "101: literal, Revisar=true. 100: Artigo com 100 autores, Revisar=false",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-6f",
-      "contrato": "C5",
-      "cenario": "Analisar 500 vezes cada entrada: 'SILVA, A.; ' x 372, 'a; ' x 1365, 'SILVA, A. ' + 'In: ' x 1000, 'SILVA, A. Solo. ' + 'p. 2020 ' x 500. Pulado com -short",
-      "esperado": "Menos de 3 s por entrada (regex não ancorada por autor custou 32 ms por entrada, 16 s no total)",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-6g",
-      "contrato": "C3",
-      "cenario": "Cruzar com uma entrada de 5 MB feita de '2020 ' repetido",
-      "esperado": "Aloca no máximo 4 vezes o tamanho da entrada",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-7a",
-      "contrato": "C5",
-      "cenario": "Teste com go/parser e go/ast sobre os .go de produção do diretório referencia",
-      "esperado": "Ao menos um arquivo lido; imports contidos em {regexp, slices, strings, unicode, unicode/utf8}; nenhuma chamada a panic, print ou println",
-      "verificacao": "V1"
-    },
-    {
-      "id": "F4-8a",
+      "id": "B2",
       "contrato": "C2",
-      "cenario": "Cobertura do pacote referencia no comando focal",
-      "esperado": "coverage >= 80.0% of statements; validador confere um caso por termo de Revisar, AUTOR/ANO e tetos (regra 12)",
+      "cenario": "Chaves iguais: 'SILVA, A. SOLO. Revista, v. 1, 2020.' e 'SILVA, A. Solo. Revista, v. 1, 2020.', nas duas ordens; e nil",
+      "esperado": "[0 1] nas duas ordens; nil para nil",
       "verificacao": "V1"
     },
     {
-      "id": "F4-8b",
-      "contrato": "C4",
-      "cenario": "Suíte de internal, incluindo a fronteira de arquitetura",
-      "esperado": "Nenhum FAIL",
-      "verificacao": "V2"
+      "id": "B3",
+      "contrato": "C2",
+      "cenario": "['SOUZA, B. Solo. Revista, v. 1, 2020.', X, 'ALMEIDA, D. Clima. Revista, v. 2, 2021.'], um caso por X: '______. Solo. São Paulo: Atlas, 2010.'; '[1] SILVA, A. Solo. Revista, v. 1, 2020.'; '1. SILVA, A. Solo. Revista, v. 1, 2020.'; 'Disponível em: https://exemplo.org/a. Acesso em: 10 maio 2023.'; 'DOI: 10.1234/abc. Acesso em: 1 jan. 2020.'; 'A HISTÓRIA do solo. São Paulo: Atlas, 2010.'; 'SILVA, A. ' + 4096 vezes 'x'; 'SILVA, A. \\xff Solo.' (byte inválido)",
+      "esperado": "nil nos oito",
+      "verificacao": "V1"
     },
     {
-      "id": "F4-8c",
-      "contrato": "C4",
-      "cenario": "Build, vet e formatação, sem cmd/rulesetctl",
-      "esperado": "Exit 0 e gofmt sem saída",
-      "verificacao": "V3"
+      "id": "B4",
+      "contrato": "C2",
+      "cenario": "['SILVA, A. Solo urbano. São Paulo: Atlas, [s.d.].' (Revisar), 'BRASIL. Lei nº 9.610, de 19 de fevereiro de 1998. Brasília, DF, 1998.' (autoria reconhecida, resto não parseável)]",
+      "esperado": "[1 0]: entrada a revisar com autoria reconhecida não bloqueia e ordena pelo texto",
+      "verificacao": "V1"
     },
     {
-      "id": "F4-8d",
+      "id": "D1",
+      "contrato": "C3",
+      "cenario": "(a) 'SILVA, A. Solo urbano: teoria. 2. ed. São Paulo: Atlas, 2010. 120 p.'; (b) 'SILVA, A. Solo urbano: teoria. 2019. 120 f. Tese (Doutorado em Geografia) – Universidade Alfa, São Paulo, 2019.'; (c) 'SILVA, A. Solo urbano. In: SOUZA, B. (org.). Cidades e clima: ensaios. São Paulo: Atlas, 2018. p. 10-20.'; (d) 'SILVA, A. Um estudo. Revista Alfa, v. 1, 2020.'; (e) 'SILVA, A. Solo urbano : teoria. São Paulo: Atlas, 2010.'",
+      "esperado": "Texto()[inicio:fim] = (a) 'Solo urbano', com inicio=10 e fim=21; (b) 'Solo urbano'; (c) 'Cidades e clima'; (d) 'Revista Alfa'; (e) 'Solo urbano', sem o espaço antes dos dois-pontos",
+      "verificacao": "V1"
+    },
+    {
+      "id": "D2",
+      "contrato": "C3",
+      "cenario": "(a) web sem revisão: 'SILVA, A. Solo urbano. Portal Alfa, 2021. Disponível em: https://exemplo.org/solo. Acesso em: 10 maio 2023.'; (b) livro a revisar: 'SILVA, A. Solo urbano. São Paulo: Atlas, [s.d.].'; (c) artigo com local: 'SILVA, A. Um estudo. Revista Alfa, São Paulo, v. 1, n. 2, p. 3-4, 2020.'; (d) 'Anotação solta do autor, sem formato de referência'",
+      "esperado": "(0, 0) nos quatro",
+      "verificacao": "V1"
+    },
+    {
+      "id": "P1",
+      "contrato": "C4",
+      "cenario": "Perfil com lista e entrelinha_por_papel.referencia 1; sem bloco de título; blocos Referencia OrigemUsuario em RefXML 5, 3 e 4, nessa ordem no índice, e bloco Referencia OrigemUsuario de texto '  ' em 6",
+      "esperado": "ListaReferencias={Perfil do ruleset, Entrelinha 1, Entradas [3 4 5], Ordenar true, Automatica vazia}",
+      "verificacao": "V1"
+    },
+    {
+      "id": "P2",
+      "contrato": "C4",
+      "cenario": "Sem bloco de título REFERÊNCIAS, salvo em (a): (a) título em 2 e Referencia OrigemUsuario em 3 a 5, com perfil sem lista_referencias; (b) perfil com lista e Referencia OrigemHeuristica, confiança 0,99, em 3 a 5; (c) idem OrigemLLM; (d) OrigemUsuario em 3 e 5 e OrigemHeuristica com texto em 4; (e) como (d), com o bloco 4 de texto vazio",
+      "esperado": "(a), (b) e (c) Plano.ListaReferencias == nil; (d) Entradas [3 5], Ordenar false, Automatica vazia; (e) Entradas [3 5], Ordenar true, Automatica vazia",
+      "verificacao": "V1"
+    },
+    {
+      "id": "X1",
       "contrato": "C5",
-      "cenario": "Detector de corrida nos dois pacotes, em container Linux",
-      "esperado": "Sem FAIL e sem DATA RACE",
-      "verificacao": "V4"
+      "cenario": "Corpo: 0 'REFERÊNCIAS'; 1 'SOUZA, B. Solo. Revista, v. 1, 2020.'; 2 <w:p/>; 3 'ALMEIDA, D. Clima. Revista, v. 2, 2021.'; 4 'BRITO, C. Água. Revista, v. 3, 2019.'; 5 'APÊNDICE'; w:sectPr. Entradas [1 3 4], Ordenar true",
+      "esperado": "Textos por ordinal: 0 REFERÊNCIAS, 1 ALMEIDA…, 2 vazio, 3 BRITO…, 4 SOUZA…, 5 APÊNDICE; w:sectPr continua o último filho",
+      "verificacao": "V1"
     },
     {
-      "id": "F4-9a",
-      "contrato": "C6",
-      "cenario": "Diferença contra main em contrato-api.md, application, rotas e frontend/src",
-      "esperado": "Nenhuma diferença (exit 0)",
-      "verificacao": "V6"
+      "id": "X2",
+      "contrato": "C5",
+      "cenario": "X1 com UM obstáculo por caso (ajustar os ordinais quando o obstáculo for um bloco). Em uma entrada: numPr direto; numPr herdado por pStyle -> basedOn; numPr no estilo padrão; pStyle ausente de styles.xml; sectPr em pPr; framePr; pageBreakBefore; pPrChange; pPr/rPr/ins; w:ins; w:del; w:fldSimple; w:fldChar com instrText; commentRangeStart; footnoteReference; br type=page; rPr/rPrChange; w:moveFrom; w:moveTo; ciclo em basedOn; w:hyperlink com filho que não é w:r; w:hyperlink com w:r de fldChar; w:hyperlink com w:r de footnoteReference; w:drawing; mc:AlternateContent; bookmarkStart em uma entrada com bookmarkEnd em outra. No parágrafo sem texto entre entradas: sectPr em pPr; w:drawing; bookmarkStart sem par. Entre entradas: w:tbl; w:sdt; bookmarkStart filho de w:body; parágrafo com texto que não é entrada; specVanish em pPr/rPr de uma entrada",
+      "esperado": "Em todos: AplicarPlano devolve nil, a sequência de textos do corpo é a da entrada e as entradas têm jc=left",
+      "verificacao": "V1"
     },
     {
-      "id": "F4-9b",
+      "id": "X3",
+      "contrato": "C5",
+      "cenario": "X1 em que SOUZA tem w:hyperlink r:id='rId9' no fim, bookmarkStart e bookmarkEnd de mesmo id, proofErr, w:tab, lastRenderedPageBreak e pPr com w:ind left=709 hanging=709",
+      "esperado": "A ordem é a de X1; o w:hyperlink e o par de marcadores saem no ordinal 4 com os mesmos bytes, e w:ind continua left=709 hanging=709",
+      "verificacao": "V1"
+    },
+    {
+      "id": "H1",
       "contrato": "C6",
-      "cenario": "Busca por domain/referencia em docs/mapa-modulos.md",
-      "esperado": "Ao menos uma linha citando Analisar e Cruzar, símbolos que existem no código",
-      "verificacao": "V7"
+      "cenario": "Entrada <w:r><w:t>SILVA, A. Solo urbano: teoria. São Paulo: Atlas, 2010.</w:t></w:r>",
+      "esperado": "Runs: <w:r><w:t xml:space=\"preserve\">SILVA, A. </w:t></w:r><w:r><w:rPr><w:b w:val=\"1\"/></w:rPr><w:t xml:space=\"preserve\">Solo urbano</w:t></w:r><w:r><w:t xml:space=\"preserve\">: teoria. São Paulo: Atlas, 2010.</w:t></w:r>",
+      "verificacao": "V1"
+    },
+    {
+      "id": "H2",
+      "contrato": "C6",
+      "cenario": "Trecho em dois runs: <w:r><w:rPr><w:i/></w:rPr><w:t xml:space=\"preserve\">SILVA, A. Solo </w:t></w:r><w:r><w:rPr><w:b w:val=\"0\"/></w:rPr><w:t>urbano: teoria. São Paulo: Atlas, 2010.</w:t></w:r>",
+      "esperado": "Quatro runs: 'SILVA, A. ' com <w:i/>; 'Solo ' com <w:b w:val=\"1\"/><w:i/>; 'urbano' com <w:b w:val=\"1\"/>; ': teoria. São Paulo: Atlas, 2010.' com <w:b w:val=\"0\"/>",
+      "verificacao": "V1"
+    },
+    {
+      "id": "H3",
+      "contrato": "C6",
+      "cenario": "Um único w:t cujo XML cru é 'SILVA, A. Solo &amp; água: teoria. São Paulo: Atlas, 2010.'",
+      "esperado": "No XML cru, o w:t do run com w:b=1 é 'Solo &amp; água', com a entidade escapada uma única vez; as runes dos w:t concatenados são iguais às da entrada",
+      "verificacao": "V1"
+    },
+    {
+      "id": "H4",
+      "contrato": "C6",
+      "cenario": "Lista de duas entradas; a segunda é comum e a primeira tem, um caso por termo: o título dentro de w:hyperlink; o título dentro de w:ins; um filho w14:glow no rPr do run do título",
+      "esperado": "AplicarPlano devolve nil; os filhos da primeira entrada, fora o w:pPr, saem byte a byte iguais; a segunda recebe w:b=1 no trecho certo",
+      "verificacao": "V1"
+    },
+    {
+      "id": "H5",
+      "contrato": "C6",
+      "cenario": "Cinco runs que formam 'SILVA, A. Um estudo de Escherichia. Revista, v. 1, 2020.': 'SILVA, A. ' sem rPr; 'Um estudo' com <w:b/>; ' de ' sem rPr; 'Escherichia' com <w:i/>; '. Revista, v. 1, 2020.' sem rPr",
+      "esperado": "'Um estudo' mantém <w:b/>, 'Escherichia' mantém <w:i/> sem w:b, e só 'Revista' ganha <w:b w:val=\"1\"/>",
+      "verificacao": "V1"
+    },
+    {
+      "id": "F1",
+      "contrato": "C7",
+      "cenario": "X1 com o perfil v4, por Planejar com índice em que 1, 3 e 4 são Referencia OrigemUsuario e 0 e 5 são Secao(1)",
+      "esperado": "Ordinais 1, 3 e 4: jc val=left, contextualSpacing val=0, spacing line=240 lineRule=auto before=0 beforeAutospacing=0 afterAutospacing=0; after=0 no ordinal 1 (seguido de vazio) e after=240 nos ordinais 3 e 4",
+      "verificacao": "V1"
+    },
+    {
+      "id": "F2",
+      "contrato": "C7",
+      "cenario": "Entrada com pPr contendo spacing before=120 beforeAutospacing=1 after=600 afterAutospacing=1, contextualSpacing sem val e jc=both, seguida de outra entrada; e última entrada seguida de w:sdt com texto e <w:p/>, ou de marcador pareado e <w:p/>",
+      "esperado": "before=0, beforeAutospacing=0, after=240, afterAutospacing=0, contextualSpacing val=0, jc val=left, com um único elemento de cada no w:pPr; after=240 com o w:sdt e after=0 com o marcador",
+      "verificacao": "V1"
+    },
+    {
+      "id": "I1",
+      "contrato": "C8",
+      "cenario": "Aplicar o plano de F1 e salvar; aplicar o mesmo plano (a) no mesmo Documento e (b) no pacote salvo reaberto",
+      "esperado": "A primeira aplicação altera document.xml; em (a) e (b) word/document.xml sai byte a byte igual ao da primeira",
+      "verificacao": "V1"
+    },
+    {
+      "id": "I2",
+      "contrato": "C8",
+      "cenario": "Pacote de X3 com o perfil v4 e uma parte extra word/media/image1.png",
+      "esperado": "O multiconjunto dos textos de w:p é igual ao da entrada; as partes que já existiam, fora as que a numeração de página do v3 já altera (word/document.xml, word/_rels/document.xml.rels e [Content_Types].xml), são byte a byte iguais",
+      "verificacao": "V1"
+    },
+    {
+      "id": "I3",
+      "contrato": "C8",
+      "cenario": "Mesmo índice confirmado de F1 com o perfil v3",
+      "esperado": "Ordem SOUZA, vazio, ALMEIDA, BRITO; nenhum w:b, w:jc ou contextualSpacing no document.xml; entradas com spacing apenas line=240 lineRule=auto",
+      "verificacao": "V1"
+    },
+    {
+      "id": "I4",
+      "contrato": "C8",
+      "cenario": "Plano com (a) Entradas [99], (b) Entradas com ordinal de w:tbl, (c) Automatica [99], e texto-sentinela no documento",
+      "esperado": "*ErroValidacao campo 'referencias', sem a sentinela na mensagem; Salvar reproduz o pacote original byte a byte",
+      "verificacao": "V1"
+    },
+    {
+      "id": "E1",
+      "contrato": "C8",
+      "cenario": "Executor com o corpo de X1 em que só o bloco 5 tem estilo (pStyle Heading1), CDM produzido por AnalisarEstrutura, sem confirmação, e perfil v4: job formatar executado duas vezes, a segunda a partir de StatusFormatado",
+      "esperado": "Nas duas, o DOCX salvo tem a ordem de X1 e os mesmos bytes; o CDM do documento é idêntico ao inicial",
+      "verificacao": "V1"
+    },
+    {
+      "id": "E2",
+      "contrato": "C5",
+      "cenario": "Documento comum, sem confirmação: AnalisarEstrutura, Planejar com v4 e AplicarPlano sobre o corpo de X1 (a) com o bloco 5 em pStyle Heading1; (c) como (a), com w:ind left=709 hanging=709 nas entradas; (b) com o bloco 5 sem estilo, que a heurística põe na região",
+      "esperado": "(a) Entradas vazia, Automatica [1 3 4]; textos na ordem de X1 e, nos ordinais 1, 3 e 4, as propriedades de F1, inclusive line=240, e 'Revista' em w:b=1; reaplicar o plano não muda bytes. (c) igual a (a), com w:ind intacto. (b) AplicarPlano devolve nil e os ordinais 1 a 5 saem byte a byte iguais aos do original",
+      "verificacao": "V1"
+    },
+    {
+      "id": "P4",
+      "contrato": "C4",
+      "cenario": "Perfil com lista, bloco 2 de texto ' Referências ' e Referencia com texto em 3, 4 e 6 e vazia em 5: (a) todas OrigemHeuristica; (b) todas OrigemLLM; (c) 3 OrigemUsuario, 4 OrigemLLM, 6 OrigemHeuristica; (d) como (a), com o bloco 2 em Secao(1) OrigemLLM; (e) como (a), com 7 Secao(1) OrigemEstiloDocx e 8 Paragrafo com texto; (f) como (a), com os blocos fora de ordem no índice; (g) como (a), com 4 Citacao OrigemHeuristica; (h) todas OrigemUsuario; (i) 2 Referencia OrigemLLM e entradas confirmadas; (j) 2 Referencia OrigemUsuario e o resto como (a)",
+      "esperado": "(a) a (g) Automatica [3 4 6]; Entradas vazia, exceto (c), com Entradas [3] e Ordenar false; (h) Automatica vazia, Entradas [3 4 6], Ordenar true; (i) Entradas [3 4 6], Ordenar true; (j) Automatica [3 4 6], Entradas vazia",
+      "verificacao": "V1"
+    },
+    {
+      "id": "P5",
+      "contrato": "C4",
+      "cenario": "P4(a) com UMA diferença por caso: (a) 4 é Paragrafo OrigemLLM; (b) 4 é Secao(1) OrigemLLM; (c) 4 é Secao(1) OrigemHeuristica; (d) segundo bloco 'REFERENCES' em 7, Secao(1) OrigemEstiloDocx, seguido de Referencia OrigemHeuristica em 8; (e) o texto do bloco 2 é 'RESUMO'; (f) Referencia OrigemUsuario com texto em 1, antes do título",
+      "esperado": "(a) a (e) Plano.ListaReferencias == nil; (f) Entradas [1], Ordenar false, Automatica vazia",
+      "verificacao": "V1"
+    },
+    {
+      "id": "R1",
+      "contrato": "C2",
+      "cenario": "Reconhecidas de ['BRASIL. Lei nº 9.610, de 19 de fevereiro de 1998. Brasília, DF, 1998.', X]: X = 'SILVA, A. Solo. Revista, v. 1, 2020.'; X = 'SILVA, A. Solo. São Paulo: Atlas, [200-].'; e, um caso por termo, X = 'APÊNDICE A. Entrevista realizada em 2019.'; 'ANEXO A. Mapa da área, 2019.'; 'CAPES. Agradecemos a bolsa concedida.' (autor institucional sem ano); 'SILVA, Maria. Professora da UFU.' (autor pessoal sem ano); '______. Solo. São Paulo: Atlas, 2010.'; 'Disponível em: https://exemplo.org/2019.'. E Reconhecidas(nil)",
+      "esperado": "true nos dois primeiros; false nos seis seguintes e em nil. Ordenar devolve ordem não nil para os casos de APÊNDICE, ANEXO, CAPES e 'SILVA, Maria', o que prova que são as condições novas que barram",
+      "verificacao": "V1"
+    },
+    {
+      "id": "U1",
+      "contrato": "C5",
+      "cenario": "Corpo de X1 sem o bloco 5, plano com Automatica [1 3 4], Entradas vazia e perfil v4, com UM obstáculo por caso: (a) BRITO trocada por 'Disponível em: https://exemplo.org/2019.'; (b) numPr direto em BRITO; (c) w:sdt entre 3 e 4; (d) w:pPr de BRITO com filho de namespace desconhecido; (e) w:pPr de ALMEIDA com w:jc antes de w:spacing, mais o obstáculo (a); (f) como (d), com Entradas [1 3] no plano",
+      "esperado": "AplicarPlano devolve nil, os ordinais 1 a 4 saem byte a byte iguais aos do original (em (e), inclusive a ordem errada do w:pPr) e a página recebe as medidas do perfil",
+      "verificacao": "V1"
+    },
+    {
+      "id": "U2",
+      "contrato": "C5",
+      "cenario": "Corpo de X1 sem o bloco 5, perfil v4, título em 0, 1 e 3 Referencia OrigemUsuario e 4 Referencia OrigemHeuristica com numPr direto; plano por Planejar",
+      "esperado": "Ordem do documento mantida; 1 e 3 com jc=left, spacing line=240 e 'Revista' em w:b=1; o ordinal 4 sai byte a byte igual ao original",
+      "verificacao": "V1"
+    },
+    {
+      "id": "U3",
+      "contrato": "C5",
+      "cenario": "Lista automática com teto e custo: (a) 5.000 entradas 'SILVA, A. Solo N. Revista, v. 1, 2020.' sem pStyle, em ordem inversa de N com zeros à esquerda, e styles.xml com 90.000 estilos; (b) 5.001 entradas; (c) entradas cujo texto soma 2 MiB + 1 byte, cada uma abaixo de 4.096 bytes",
+      "esperado": "(a) termina em menos de 20 s sem -race, reordenada; sem memorizar estiloPadrao a projeção medida passa de 125 s. (b) e (c) AplicarPlano devolve nil e os parágrafos da lista saem byte a byte iguais. Sob -race ou -short, (a) usa 500 entradas e não mede tempo",
+      "verificacao": "V1"
+    },
+    {
+      "id": "H6",
+      "contrato": "C6",
+      "cenario": "Cinco variações do run de H1, uma por caso: comentário XML dentro do w:t; CDATA no w:t; instrução de processamento no w:t; texto solto entre os filhos do run; e '&#225;' no autor ('SILVA, &#193;. Solo urbano: teoria. São Paulo: Atlas, 2010.')",
+      "esperado": "Nos quatro primeiros, os filhos da entrada fora o w:pPr saem byte a byte iguais e AplicarPlano devolve nil; no quinto, o w:t em w:b=1 é exatamente 'Solo urbano'",
+      "verificacao": "V1"
     }
   ],
   "verificacoes": [
     {
       "id": "V1",
-      "comando": "go test ./internal/domain/referencia ./internal/domain/conferencia -count=1 -cover",
+      "comando": "go test ./internal/domain/referencia ./internal/domain/ruleset ./internal/domain/formatador ./internal/infra/ooxml ./internal/infra/ruleset ./internal/infra/fila -count=1 -cover",
       "diretorio": "backend",
       "responsavel": "testador",
       "estado": "passou",
-      "evidencia": "17/12/2026, Windows, sem -race (principal), código final: exit 0; referencia 96,9%, conferencia 96,1% de statements. RED anterior: referencia sem compilar; F4-5i (SILVA, 1964), F4-5l, F4-6g e os casos de ISSN/intervalo em F4-3g falhavam."
+      "evidencia": "25/12/2026, Windows, go1.26.0: exit 0; cobertura referencia 97,8%, ruleset 95,0%, formatador 97,2%, ooxml 90,4%, infra/ruleset 83,5%, fila 86,7%."
     },
     {
       "id": "V2",
@@ -501,7 +434,7 @@
       "diretorio": "backend",
       "responsavel": "testador",
       "estado": "passou",
-      "evidencia": "17/12/2026 18:22, Windows, sem -race (principal): exit 0, 37 pacotes ok, nenhum FAIL."
+      "evidencia": "25/12/2026: exit 0, nenhum pacote falho."
     },
     {
       "id": "V3",
@@ -509,39 +442,39 @@
       "diretorio": "backend",
       "responsavel": "principal",
       "estado": "passou",
-      "evidencia": "17/12/2026 18:22, Windows (principal): exit 0, gofmt sem saída."
+      "evidencia": "25/12/2026: build, vet e gofmt limpos; vet com -tags=integration também."
     },
     {
       "id": "V4",
-      "comando": "MSYS_NO_PATHCONV=1 docker run --rm -v \"$(cd .. && pwd -W):/src:ro\" -w /src/backend golang:1.26 go test ./internal/domain/referencia ./internal/domain/conferencia -race -short -count=1",
+      "comando": "MSYS_NO_PATHCONV=1 docker run --rm -v \"$(cd .. && pwd -W):/src:ro\" -w /src/backend golang:1.26 go test ./... -race -count=1",
       "diretorio": "backend",
       "responsavel": "testador",
       "estado": "passou",
-      "evidencia": "17/12/2026, container golang:1.26 (principal), -race -short: exit 0, os dois pacotes ok."
+      "evidencia": "25/12/2026, container golang:1.26, sem -short, sobre a versão final: rc=0."
     },
     {
       "id": "V5",
-      "comando": "git diff --numstat main -- backend/internal/domain/conferencia/conferencia_test.go",
-      "diretorio": ".",
+      "comando": "MSYS_NO_PATHCONV=1 docker run --rm -v \"$(cd .. && pwd -W):/src:ro\" -w /src/backend golangci/golangci-lint:latest golangci-lint run ./...",
+      "diretorio": "backend",
       "responsavel": "principal",
       "estado": "passou",
-      "evidencia": "17/12/2026 (principal): 54 adicionadas, 0 removidas."
+      "evidencia": "25/12/2026: 0 issues."
     },
     {
       "id": "V6",
-      "comando": "git diff --exit-code main -- docs/contrato-api.md backend/internal/application backend/internal/rotas frontend/src",
-      "diretorio": ".",
+      "comando": "MSYS_NO_PATHCONV=1 docker run --rm -v \"$(cd .. && pwd -W):/src:ro\" -w /src/backend golang:1.26 go run ./cmd/rulesetctl validar --dir rulesets",
+      "diretorio": "backend",
       "responsavel": "principal",
       "estado": "passou",
-      "evidencia": "17/12/2026 (principal): exit 0, sem diferença."
+      "evidencia": "25/12/2026: 4 ruleset(s) validado(s)."
     },
     {
       "id": "V7",
-      "comando": "grep -n 'domain/referencia' docs/mapa-modulos.md",
+      "comando": "git diff --exit-code main -- backend/rulesets/abnt-14724/v1.yaml backend/rulesets/abnt-14724/v2.yaml backend/rulesets/abnt-14724/v3.yaml backend/internal/domain/cdm/bloco.go backend/internal/domain/cdm/fallback.go backend/internal/domain/cdm/serializacao.go backend/internal/domain/referencia/referencia.go backend/go.mod backend/go.sum backend/internal/application backend/internal/rotas frontend/src",
       "diretorio": ".",
       "responsavel": "principal",
       "estado": "passou",
-      "evidencia": "17/12/2026 (principal): linha presente, com Analisar e Cruzar."
+      "evidencia": "25/12/2026: sem diferença contra main."
     }
   ],
   "pendencias": []

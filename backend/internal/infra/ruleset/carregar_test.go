@@ -1,6 +1,7 @@
 package ruleset
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -387,4 +388,79 @@ func TestCarregarPerfilABNT14724V3(t *testing.T) {
 	assert.Nil(t, v2.Pagina.Numeracao)
 	v3.Pagina.Numeracao, v3.Versao, v3.Nome = nil, v2.Versao, v2.Nome
 	assert.Equal(t, v2, v3)
+}
+
+// ---------------------------------------------------------------------------
+// RECORTE f4-lista-abnt-docx — C1, critérios A1, A2 e A3
+// ---------------------------------------------------------------------------
+
+func carregarABNT14724(t *testing.T, arquivo string) domainruleset.Definicao {
+	t.Helper()
+	conteudo, err := os.ReadFile(filepath.Join("..", "..", "..", "rulesets", "abnt-14724", arquivo))
+	require.NoError(t, err)
+	definicao, err := Carregar(conteudo)
+	require.NoError(t, err)
+	return definicao
+}
+
+// v4 = v3 mais a lista de referências; o resto não muda. Os testes de ooxml e de
+// fila montam o perfil v4 a partir desta igualdade.
+func TestCarregarPerfilABNT14724V4A1(t *testing.T) {
+	v3, v4 := carregarABNT14724(t, "v3.yaml"), carregarABNT14724(t, "v4.yaml")
+
+	assert.Equal(t, 4, v4.Versao, "A1")
+	require.NotNil(t, v4.ListaReferencias, "A1")
+	assert.Equal(t, domainruleset.ListaReferencias{Alinhamento: "esquerda", EspacoEntrePT: 12}, *v4.ListaReferencias, "A1")
+	assert.Equal(t, "ABNT NBR 14724:2024 com lista de referências segundo o guia UFU da NBR 6023:2025", v4.Nome, "A1/C1")
+	v4.ListaReferencias, v4.Versao, v4.Nome = nil, v3.Versao, v3.Nome
+	assert.Equal(t, v3, v4, "A1")
+}
+
+// O checksum é o que o semeador compara: um perfil já semeado que mude de JSON
+// vira conflito de versão imutável.
+func TestChecksumDosPerfisSemeadosNaoMuda(t *testing.T) {
+	for arquivo, esperado := range map[string]string{
+		"v1.yaml": "8d1ff65c004b414acd212037ee04dadcfb51c5864a8d083668b6a9e482a5ee98",
+		"v2.yaml": "f3856df8842bfcdc537fa8bd913be5f7641114370d8385227ca501e9834d44df",
+		"v3.yaml": "19c9f7163406a83d3a435b69dff4bbba66b6aff232b907de5efaf44288ab0042",
+	} {
+		t.Run("A2/"+arquivo, func(t *testing.T) {
+			dados, err := json.Marshal(carregarABNT14724(t, arquivo))
+			require.NoError(t, err)
+			assert.Equal(t, esperado, fmt.Sprintf("%x", sha256.Sum256(dados)))
+		})
+	}
+}
+
+func TestCarregarListaReferenciasA3(t *testing.T) {
+	const alinhamento, espaco = "  alinhamento: esquerda\n", "  espaco_entre_pt: 12\n"
+	lista := func(campos string) []byte { return []byte(perfilSilente + "lista_referencias:\n" + campos) }
+
+	// Sem a base aceita, toda recusa abaixo seria só "chave desconhecida".
+	definicao, err := Carregar(lista(alinhamento + espaco))
+	require.NoError(t, err, "A3: pré-condição, a lista válida carrega")
+	require.Equal(t, &domainruleset.ListaReferencias{Alinhamento: "esquerda", EspacoEntrePT: 12}, definicao.ListaReferencias)
+
+	t.Run("A3/espaço zero", func(t *testing.T) {
+		definicao, err := Carregar(lista(alinhamento + "  espaco_entre_pt: 0\n"))
+		require.NoError(t, err)
+		assert.Zero(t, definicao.ListaReferencias.EspacoEntrePT)
+	})
+	for nome, campos := range map[string]string{
+		"A3/alinhamento":         "  alinhamento: meio\n" + espaco,
+		"A3/espaço negativo":     alinhamento + "  espaco_entre_pt: -1\n",
+		"A3/espaço NaN":          alinhamento + "  espaco_entre_pt: .nan\n",
+		"A3/espaço infinito":     alinhamento + "  espaco_entre_pt: .inf\n",
+		"A3/espaço estouro":      alinhamento + "  espaco_entre_pt: 1.0e+12\n",
+		"A3/alinhamento ausente": espaco,
+		"A3/espaço ausente":      alinhamento,
+		"A3/chave extra":         alinhamento + espaco + "  recuo: 1\n",
+	} {
+		t.Run(nome, func(t *testing.T) {
+			var alvo *erros.ErroValidacao
+			require.ErrorAs(t, exigirRejeicao(t, lista(campos)), &alvo)
+			require.NotEmpty(t, alvo.Campos)
+			assert.Equal(t, "ruleset", alvo.Campos[0].Campo)
+		})
+	}
 }

@@ -29,6 +29,12 @@ var regioes = map[string]Papel{
 	"REFERENCES":  Referencia,
 }
 
+// RotuloDeReferencias diz se o texto é um dos rótulos que abrem a região da
+// lista de referências, comparado como em AplicarHeuristica.
+func RotuloDeReferencias(texto string) bool {
+	return regioes[strings.ToUpper(strings.TrimSpace(texto))] == Referencia
+}
+
 // Prefixos de palavras-chave, comparados em caixa alta.
 var prefixosPalavrasChave = []string{"PALAVRAS-CHAVE", "PALAVRAS CHAVE", "KEYWORDS"}
 

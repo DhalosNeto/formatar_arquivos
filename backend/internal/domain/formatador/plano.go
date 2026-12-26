@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/daniel-halos/formatador/internal/domain/cdm"
 	"github.com/daniel-halos/formatador/internal/domain/ruleset"
@@ -31,6 +32,28 @@ type Plano struct {
 	// EntrelinhaPorPapel são os papéis de exceção que recebem entrelinha
 	// própria, um grupo por papel, ordenados por Papel.String() crescente.
 	EntrelinhaPorPapel []GrupoEntrelinha
+	// ListaReferencias nil preserva a lista: o perfil é silente ou não há
+	// entrada que possa ser alterada.
+	ListaReferencias *ListaReferencias
+}
+
+// ListaReferencias diz quais parágrafos formam a lista de referências e o que
+// aplicar neles. Só valores e slices próprias: não aliasa a Definicao.
+//
+// A ordem e os trechos a destacar não estão aqui porque o CDM guarda só o começo
+// de cada bloco: quem executa o plano lê o texto íntegro e chama o pacote
+// referencia.
+type ListaReferencias struct {
+	Perfil ruleset.ListaReferencias
+	// Entrelinha 0 é perfil silente.
+	Entrelinha float64
+	// Entradas são os RefXML crescentes das entradas autorizadas pelo piso, e
+	// Ordenar diz se nenhuma entrada do índice ficou fora dele.
+	Entradas []int
+	Ordenar  bool
+	// Automatica são os RefXML crescentes da lista sob o título REFERÊNCIAS sem
+	// confirmação. É candidata: só muda se referencia.Reconhecidas aceitar todas.
+	Automatica []int
 }
 
 // GrupoEntrelinha é a medida de entrelinha de um papel de exceção e os
@@ -84,7 +107,8 @@ func Planejar(indice cdm.Indice, definicao ruleset.Definicao) (Plano, error) {
 		// autoriza, por confiança nenhuma: o bloco fica fora do plano
 		// INTEIRO, e como ReferenciasCorpo exige Papel == cdm.Paragrafo,
 		// nenhum mutador o alcança e o parágrafo sai preservado.
-		if bloco.Origem != cdm.OrigemEstiloDocx && bloco.Origem != cdm.OrigemUsuario {
+		// A única exceção é a lista sob o título REFERÊNCIAS: ver listaAutomatica.
+		if !autorizado(bloco) {
 			continue
 		}
 		porPapel[bloco.Papel.String()] = append(porPapel[bloco.Papel.String()], bloco.RefXML)
@@ -104,7 +128,86 @@ func Planejar(indice cdm.Indice, definicao ruleset.Definicao) (Plano, error) {
 		Corpo:              definicao.Corpo,
 		ReferenciasCorpo:   referencias,
 		EntrelinhaPorPapel: grupos,
+		ListaReferencias:   planejarListaReferencias(indice.Blocos, definicao),
 	}, nil
+}
+
+// autorizado é o piso de autorização descrito em Planejar.
+func autorizado(bloco cdm.Bloco) bool {
+	return bloco.Origem == cdm.OrigemEstiloDocx || bloco.Origem == cdm.OrigemUsuario
+}
+
+func temTexto(bloco cdm.Bloco) bool { return strings.TrimSpace(bloco.TextoResumo) != "" }
+
+// ehEntrada exclui o próprio título, que o LLM ou o dono podem ter marcado como
+// referência: ele não ordena com a lista.
+func ehEntrada(bloco cdm.Bloco) bool {
+	return bloco.Papel == cdm.Referencia && temTexto(bloco) && !cdm.RotuloDeReferencias(bloco.TextoResumo)
+}
+
+func planejarListaReferencias(blocos []cdm.Bloco, definicao ruleset.Definicao) *ListaReferencias {
+	if definicao.ListaReferencias == nil {
+		return nil
+	}
+	blocos = slices.Clone(blocos)
+	slices.SortFunc(blocos, func(a, b cdm.Bloco) int { return a.RefXML - b.RefXML })
+	lista := ListaReferencias{
+		Perfil:     *definicao.ListaReferencias,
+		Entrelinha: definicao.EntrelinhaPorPapel[cdm.Referencia.String()],
+		Ordenar:    true,
+		Automatica: listaAutomatica(blocos),
+	}
+	for _, bloco := range blocos {
+		if !ehEntrada(bloco) {
+			continue
+		}
+		if autorizado(bloco) {
+			lista.Entradas = append(lista.Entradas, bloco.RefXML)
+		} else {
+			lista.Ordenar = false
+		}
+	}
+	if len(lista.Entradas) == 0 && len(lista.Automatica) == 0 {
+		return nil
+	}
+	return &lista
+}
+
+// listaAutomatica devolve as entradas da região aberta pelo único título
+// REFERÊNCIAS, ou nil se algo nela não parece entrada, se todas já passam no
+// piso ou se há entrada autorizada fora dela. Espera blocos em ordem de RefXML.
+func listaAutomatica(blocos []cdm.Bloco) []int {
+	ehTitulo := func(bloco cdm.Bloco) bool { return cdm.RotuloDeReferencias(bloco.TextoResumo) }
+	inicio := slices.IndexFunc(blocos, ehTitulo) + 1
+	if inicio == 0 || slices.ContainsFunc(blocos[inicio:], ehTitulo) {
+		return nil
+	}
+	fim := len(blocos)
+	var entradas []int
+	faltaConfirmar := false
+	for i, bloco := range blocos[inicio:] {
+		if bloco.Papel.Nivel() > 0 { // seção
+			if !autorizado(bloco) {
+				return nil
+			}
+			fim = inicio + i
+			break
+		}
+		if !temTexto(bloco) {
+			continue
+		}
+		// A camada 1 chama de citação todo parágrafo recuado, comum em referência.
+		if bloco.Papel != cdm.Referencia && (bloco.Papel != cdm.Citacao || bloco.Origem != cdm.OrigemHeuristica) {
+			return nil
+		}
+		entradas = append(entradas, bloco.RefXML)
+		faltaConfirmar = faltaConfirmar || !autorizado(bloco)
+	}
+	confirmada := func(bloco cdm.Bloco) bool { return ehEntrada(bloco) && autorizado(bloco) }
+	if !faltaConfirmar || slices.ContainsFunc(blocos[:inicio], confirmada) || slices.ContainsFunc(blocos[fim:], confirmada) {
+		return nil
+	}
+	return entradas
 }
 
 // agruparPorPapel monta a saída na ordem de Papel.String() crescente.

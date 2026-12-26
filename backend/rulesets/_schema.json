@@ -159,6 +159,30 @@
           "exclusiveMinimum": 0
         }
       }
+    },
+    "lista_referencias": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Apresentação da lista de referências. A presença do objeto liga também a ordem alfabética e o destaque em negrito; a ausência preserva a lista do documento.",
+      "required": [
+        "alinhamento",
+        "espaco_entre_pt"
+      ],
+      "properties": {
+        "alinhamento": {
+          "type": "string",
+          "enum": [
+            "esquerda",
+            "direita",
+            "centralizado",
+            "justificado"
+          ]
+        },
+        "espaco_entre_pt": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
     }
   }
 }

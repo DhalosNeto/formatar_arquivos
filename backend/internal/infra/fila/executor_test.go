@@ -34,6 +34,7 @@ import (
 	infraerrors "github.com/daniel-halos/formatador/internal/infra/errors"
 	"github.com/daniel-halos/formatador/internal/infra/log"
 	"github.com/daniel-halos/formatador/internal/infra/ooxml"
+	infraruleset "github.com/daniel-halos/formatador/internal/infra/ruleset"
 )
 
 // ---------------------------------------------------------------------------
@@ -2141,4 +2142,51 @@ func TestExecutarFormatarFalhaAoSalvarPDFNaoConclui(t *testing.T) {
 	assert.Nil(t, resultado)
 	assert.True(t, infraerrors.E(err, erro))
 	assert.Equal(t, documentoentity.StatusFalhou, repo.status(documento.ID))
+}
+
+// ---------------------------------------------------------------------------
+// RECORTE f4-lista-abnt-docx — E1: documento comum, sem confirmação. O RefXML do
+// CDM aponta para o original, então reformatar parte dele e não do formatado.
+// ---------------------------------------------------------------------------
+
+func TestExecutarFormatarOrdenaListaSemConfirmacaoDuasVezesE1(t *testing.T) {
+	t.Parallel()
+	const souza, almeida, brito = "SOUZA, B. Solo. Revista, v. 1, 2020.", "ALMEIDA, D. Clima. Revista, v. 2, 2021.", "BRITO, C. Água. Revista, v. 3, 2019."
+	paragrafo := func(texto string) string { return `<w:p><w:r><w:t>` + texto + `</w:t></w:r></w:p>` }
+	docx := montarDocxCorpoExecutor(t, paragrafo("REFERÊNCIAS")+paragrafo(souza)+`<w:p/>`+paragrafo(almeida)+paragrafo(brito)+
+		`<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>APÊNDICE</w:t></w:r></w:p><w:sectPr/>`)
+
+	// v4 = v3 mais a lista (critério A1, em infra/ruleset).
+	conteudo, err := os.ReadFile(filepath.Join("..", "..", "..", "rulesets", "abnt-14724", "v3.yaml"))
+	require.NoError(t, err)
+	perfil, err := infraruleset.Carregar(conteudo)
+	require.NoError(t, err)
+	perfil.ListaReferencias = &ruleset.ListaReferencias{Alinhamento: "esquerda", EspacoEntrePT: 12}
+
+	cdmPersistido := cdmDoDocxExecutor(t, docx)
+	cdmInicial := bytes.Clone(cdmPersistido)
+	documento := documentoFormatavelExecutor(t, documentoentity.StatusAnalisado, cdmPersistido)
+	repo := novoRepoFormatarFake(documento)
+	armazenador := &armazenadorExecutorFake{conteudo: docx}
+	executor := executorFormatarDeTeste(t, repo, armazenador, &rulesetsExecutorFake{definicao: perfil, ativo: true}, log.Novo("debug", io.Discard))
+	job := jobFormatarExecutor(documento.ID, idRulesetExecutor())
+
+	for vez := range 2 {
+		_, err := executor.Executar(context.Background(), job)
+		require.NoError(t, err)
+		require.Equal(t, documentoentity.StatusFormatado, repo.status(documento.ID), "a segunda vez parte de formatado")
+		require.Len(t, armazenador.salvos, 2*(vez+1), "DOCX e PDF por execução")
+		assert.Equal(t, string(cdmInicial), string(repo.documentos[documento.ID].CDM), "E1: CDM idêntico ao inicial")
+	}
+	assert.Zero(t, repo.chamadasDefCDM, "E1: formatar não regrava o CDM")
+
+	primeiro, segundo := armazenador.salvos[0].conteudo, armazenador.salvos[2].conteudo
+	assert.Equal(t, primeiro, segundo, "E1: mesmos bytes nas duas execuções")
+	blocos, err := ooxml.AnalisarEstrutura(primeiro)
+	require.NoError(t, err)
+	textos := make([]string, len(blocos))
+	for i, bloco := range blocos {
+		textos[i] = bloco.TextoResumo
+	}
+	assert.Equal(t, []string{"REFERÊNCIAS", almeida, "", brito, souza, "APÊNDICE"}, textos, "E1: ordem de X1")
 }

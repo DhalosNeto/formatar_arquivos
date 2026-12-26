@@ -36,6 +36,17 @@ type Definicao struct {
 	// e o checksum é sha256 do json.Marshal, então um perfil já semeado que
 	// não declara o campo precisa continuar serializando SEM esta chave.
 	EntrelinhaPorPapel map[string]float64 `json:"entrelinha_por_papel,omitempty" yaml:"entrelinha_por_papel,omitempty"`
+	// ListaReferencias nil preserva a lista do documento. omitempty pelo mesmo
+	// contrato de imutabilidade de EntrelinhaPorPapel.
+	ListaReferencias *ListaReferencias `json:"lista_referencias,omitempty" yaml:"lista_referencias,omitempty"`
+}
+
+// ListaReferencias é a apresentação da lista de referências. A PRESENÇA do
+// objeto liga também a ordem alfabética e o destaque em negrito, que não têm
+// campo porque só um valor existe hoje. EspacoEntrePT é o espaço entre entradas.
+type ListaReferencias struct {
+	Alinhamento   string  `json:"alinhamento" yaml:"alinhamento"`
+	EspacoEntrePT float64 `json:"espaco_entre_pt" yaml:"espaco_entre_pt"`
 }
 
 // papeisEntrelinha é a lista branca de papéis que podem receber entrelinha
@@ -122,7 +133,21 @@ func (definicao Definicao) Validar() error {
 	if err := definicao.Corpo.validar(); err != nil {
 		return err
 	}
-	return definicao.validarEntrelinhaPorPapel()
+	if err := definicao.validarEntrelinhaPorPapel(); err != nil {
+		return err
+	}
+	return definicao.validarListaReferencias()
+}
+
+func (definicao Definicao) validarListaReferencias() error {
+	lista := definicao.ListaReferencias
+	if lista == nil {
+		return nil
+	}
+	if _, err := vo.PontosParaTwips(lista.EspacoEntrePT); err != nil || ValidarAlinhamento(lista.Alinhamento) != nil {
+		return invalido("lista_referencias")
+	}
+	return nil
 }
 
 // validarEntrelinhaPorPapel confere a lista branca e depois as medidas, em

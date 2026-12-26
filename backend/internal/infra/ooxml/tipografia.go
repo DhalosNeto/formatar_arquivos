@@ -136,10 +136,6 @@ func temTextoEmWrapper(no, paragrafo *noXMLPagina) bool {
 const ordemTipografiaRun = "|rStyle|rFonts|b|bCs|i|iCs|caps|smallCaps|strike|dstrike|outline|shadow|emboss|imprint|noProof|snapToGrid|vanish|webHidden|color|spacing|w|kern|position|sz|szCs|highlight|u|effect|bdr|shd|fitText|vertAlign|rtl|cs|em|lang|eastAsianLayout|specVanish|oMath|rPrChange|"
 
 func prepararTipografiaRun(dados []byte, run *noXMLPagina, fonte *string, tamanho string) (edicaoXMLPagina, error) {
-	rprs := filhosW(run, "rPr")
-	if len(rprs) > 1 {
-		return edicaoXMLPagina{}, erroXMLPagina()
-	}
 	valores := map[string]map[string]string{
 		"sz":   {"val": tamanho},
 		"szCs": {"val": tamanho},
@@ -148,6 +144,17 @@ func prepararTipografiaRun(dados []byte, run *noXMLPagina, fonte *string, tamanh
 	if fonte != nil {
 		fonteEscapada := escaparAtributoTipografia(*fonte)
 		valores["rFonts"] = map[string]string{"ascii": fonteEscapada, "hAnsi": fonteEscapada, "eastAsia": fonteEscapada, "cs": fonteEscapada}
+	}
+	return prepararPropriedadesRun(dados, run, valores)
+}
+
+// prepararPropriedadesRun grava em w:rPr os filhos de valores, que precisam
+// estar em alvosTipografia. O texto da edição é sempre o w:rPr inteiro, salvo em
+// run sem conteúdo.
+func prepararPropriedadesRun(dados []byte, run *noXMLPagina, valores map[string]map[string]string) (edicaoXMLPagina, error) {
+	rprs := filhosW(run, "rPr")
+	if len(rprs) > 1 {
+		return edicaoXMLPagina{}, erroXMLPagina()
 	}
 	if len(rprs) == 0 {
 		novo := montarPropriedadesRun(run, valores)
@@ -231,7 +238,7 @@ func validarAlvoTipografia(dados []byte, filho *noXMLPagina) error {
 			case "asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme", "csTheme":
 				return erroXMLPagina()
 			}
-		case "sz", "szCs":
+		case "b", "sz", "szCs":
 			if atributo.local == "val" && atributo.namespace == "" {
 				return erroXMLPagina()
 			}
@@ -258,7 +265,7 @@ func montarFilhosTipografia(pai *noXMLPagina, valores map[string]map[string]stri
 // inserção por rank usa ordemTipografiaRun.
 func alvosTipografia(valores map[string]map[string]string) []string {
 	alvos := make([]string, 0, len(valores))
-	for _, local := range []string{"rFonts", "sz", "szCs"} {
+	for _, local := range []string{"rFonts", "b", "sz", "szCs"} {
 		if valores[local] != nil {
 			alvos = append(alvos, local)
 		}
